@@ -10,6 +10,7 @@ import 'data/products.dart';
 import 'services/acpm_supabase.dart';
 import 'services/admin_auth.dart';
 import 'services/product_images.dart';
+import 'services/supabase_owner.dart';
 
 void main() => runApp(const AnugrahCahayaApp());
 
@@ -164,12 +165,19 @@ class _HomePageState extends State<HomePage> {
   bool _entered = false;
   // Override gambar produk oleh admin: id produk -> aset kategori / URL.
   Map<String, String> _imageOverrides = {};
+  // Login pemilik Supabase (untuk upload foto ke Storage). Email saja yang
+  // disimpan di state; tokennya terenkripsi di secure storage.
+  final _owner = SupabaseOwnerService();
+  String? _ownerEmail;
 
   @override
   void initState() {
     super.initState();
     _load();
     _loadRemote();
+    _owner.storedEmail().then((e) {
+      if (mounted) setState(() => _ownerEmail = e);
+    });
   }
 
   // Muat dari Supabase bila dikonfigurasi; gagal/offline = tetap data lokal.
@@ -254,6 +262,64 @@ class _HomePageState extends State<HomePage> {
     _saveImageOverrides();
     // Sengaja tidak dikirim ke Supabase: key di aplikasi itu read-only.
     // Gambar di Supabase (image_url) diubah pemilik lewat dashboard.
+  }
+
+  // Login pemilik Supabase. Mengembalikan null bila berhasil, atau pesan
+  // error (Indonesia) untuk ditampilkan di dialog login.
+  Future<String?> _signInOwner(String email, String password) async {
+    try {
+      await _owner.signIn(email, password);
+      if (mounted) setState(() => _ownerEmail = email.trim());
+      return null;
+    } on OwnerAuthError catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Login gagal — periksa koneksi.';
+    }
+  }
+
+  Future<void> _signOutOwner() async {
+    await _owner.signOut();
+    if (mounted) setState(() => _ownerEmail = null);
+  }
+
+  // Upload foto produk ke Supabase Storage (semua pelanggan melihatnya).
+  // Mengembalikan (berhasil, pesanError). (false, null) = dibatalkan.
+  Future<(bool, String?)> _uploadImageToSupabase(Product p) async {
+    try {
+      final file = await pickGalleryImageFile();
+      if (file == null) return (false, null);
+      final url = await _owner.uploadProductImage(p.id, file);
+      setState(() {
+        // Hapus override lokal (foto HP ini) supaya foto Supabase yang tampil.
+        _imageOverrides.remove(p.id);
+        // Perbarui imageUrl di katalog lokal supaya langsung terlihat.
+        _catalog = _catalog
+            .map(
+              (e) => e.id == p.id
+                  ? Product(
+                      id: e.id,
+                      name: e.name,
+                      category: e.category,
+                      price: e.price,
+                      unitNote: e.unitNote,
+                      badge: e.badge,
+                      description: e.description,
+                      specs: e.specs,
+                      warranty: e.warranty,
+                      imageUrl: url,
+                    )
+                  : e,
+            )
+            .toList();
+      });
+      _saveImageOverrides();
+      return (true, null);
+    } on OwnerAuthError catch (e) {
+      return (false, e.message);
+    } catch (_) {
+      return (false, 'Upload gagal — periksa koneksi dan coba lagi.');
+    }
   }
 
   Future<void> _saveWa(String number) async {
@@ -394,6 +460,10 @@ class _HomePageState extends State<HomePage> {
           onSetPrice: (v) => _setPriceOverride(p.id, v),
           onResetPrice: () => _resetPriceOverride(p.id),
           onSetImage: (v) => _setImageOverride(p.id, v),
+          ownerEmail: _ownerEmail,
+          onOwnerSignIn: _signInOwner,
+          onOwnerSignOut: _signOutOwner,
+          onUploadImageToSupabase: () => _uploadImageToSupabase(p),
         ),
       ),
     ).then((_) => setState(() {}));
@@ -909,6 +979,10 @@ class ProductDetailPage extends StatelessWidget {
     required this.onSetPrice,
     required this.onResetPrice,
     required this.onSetImage,
+    this.ownerEmail,
+    this.onOwnerSignIn,
+    this.onOwnerSignOut,
+    this.onUploadImageToSupabase,
   });
   final Product product;
   final double? price;
@@ -920,146 +994,261 @@ class ProductDetailPage extends StatelessWidget {
   final ValueChanged<double?> onSetPrice;
   final VoidCallback onResetPrice;
   final ValueChanged<String?> onSetImage;
+  // Login pemilik Supabase (untuk upload foto ke Storage). Null = fitur
+  // upload tidak tersedia (mis. di test yang tidak memasangnya).
+  final String? ownerEmail;
+  // Mengembalikan null bila login berhasil, atau pesan error.
+  final Future<String?> Function(String email, String password)? onOwnerSignIn;
+  final Future<void> Function()? onOwnerSignOut;
+  // Mengembalikan (berhasil, pesanError). (false, null) = dibatalkan.
+  final Future<(bool, String?)> Function()? onUploadImageToSupabase;
 
   Future<void> _changeImage(BuildContext context) async {
-    final urlCtrl = TextEditingController();
+    // URL ditangkap via onChanged, bukan TextEditingController: controller
+    // yang di-dispose manual setelah showDialog kembali bisa balapan dengan
+    // rebuild saat animasi pop ("used after being disposed").
+    var urlText = '';
+    // Salinan lokal untuk dialog: berubah setelah login pemilik berhasil,
+    // tanpa menunggu halaman detail di-build ulang.
+    var ownerEmail = this.ownerEmail;
+    var uploading = false;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Ubah Gambar'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () async {
-                    try {
-                      final saved = await pickAndSaveProductImage(product.id);
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Ubah Gambar'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () async {
+                      try {
+                        final saved = await pickAndSaveProductImage(product.id);
+                        if (!context.mounted) return;
+                        if (saved == null) return; // pengguna membatalkan
+                        onSetImage(saved);
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Gambar produk diubah dari galeri.'),
+                          ),
+                        );
+                      } catch (_) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Tidak bisa membuka galeri — periksa izin aplikasi.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.photo_library),
+                    label: const Text('Pilih Foto dari Galeri HP'),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Foto disimpan di HP ini saja.',
+                  style: TextStyle(color: Colors.grey, fontSize: 12),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Pilih gambar kategori:',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                ...categoryImage.entries.map(
+                  (e) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: Image.asset(
+                        e.value,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    title: Text(e.key),
+                    onTap: () {
+                      onSetImage(e.value);
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Gambar produk diubah.')),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Atau tempel URL gambar:',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  onChanged: (v) => urlText = v,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'https://...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () {
+                      final v = urlText.trim();
+                      if (v.isEmpty || !v.startsWith('http')) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Tempel URL gambar yang valid.'),
+                          ),
+                        );
+                        return;
+                      }
+                      onSetImage(v);
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Gambar produk diubah.')),
+                      );
+                    },
+                    child: const Text('Pakai URL Ini'),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Divider(),
+                const SizedBox(height: 8),
+                const Text(
+                  'Untuk semua pelanggan (Supabase):',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                if (ownerEmail != null) ...[
+                  Text(
+                    'Login sebagai $ownerEmail',
+                    style: const TextStyle(color: Colors.green),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: uploading
+                          ? null
+                          : () async {
+                              final upload = onUploadImageToSupabase;
+                              if (upload == null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Upload Supabase belum tersedia.',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+                              setDialogState(() => uploading = true);
+                              final (ok, err) = await upload();
+                              if (!context.mounted) return;
+                              setDialogState(() => uploading = false);
+                              if (!ok) {
+                                if (err != null) {
+                                  ScaffoldMessenger.of(
+                                    context,
+                                  ).showSnackBar(SnackBar(content: Text(err)));
+                                }
+                                return;
+                              }
+                              Navigator.pop(ctx);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Foto diunggah — semua pelanggan akan melihatnya.',
+                                  ),
+                                ),
+                              );
+                            },
+                      icon: const Icon(Icons.cloud_upload),
+                      label: Text(
+                        uploading ? 'Mengunggah…' : 'Upload Foto ke Supabase',
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      await onOwnerSignOut?.call();
                       if (!context.mounted) return;
-                      if (saved == null) return; // pengguna membatalkan
-                      onSetImage(saved);
+                      setDialogState(() => ownerEmail = null);
+                    },
+                    child: const Text('Keluar dari Login Pemilik'),
+                  ),
+                ] else ...[
+                  const Text(
+                    'Foto yang diunggah tampil di semua HP pelanggan.',
+                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final email = await _showOwnerLoginDialog(context);
+                        if (email != null && context.mounted) {
+                          setDialogState(() => ownerEmail = email);
+                        }
+                      },
+                      icon: const Icon(Icons.login),
+                      label: const Text('Login Pemilik Supabase'),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    onPressed: () {
+                      onSetImage(null);
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Gambar produk diubah dari galeri.'),
-                        ),
-                      );
-                    } catch (_) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
                           content: Text(
-                            'Tidak bisa membuka galeri — periksa izin aplikasi.',
+                            'Gambar dikembalikan ke gambar bawaan.',
                           ),
                         ),
                       );
-                    }
-                  },
-                  icon: const Icon(Icons.photo_library),
-                  label: const Text('Pilih Foto dari Galeri HP'),
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Foto disimpan di HP ini saja.',
-                style: TextStyle(color: Colors.grey, fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Pilih gambar kategori:',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              ...categoryImage.entries.map(
-                (e) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: Image.asset(
-                      e.value,
-                      width: 48,
-                      height: 48,
-                      fit: BoxFit.cover,
-                    ),
+                    },
+                    child: const Text('Hapus Perubahan Gambar'),
                   ),
-                  title: Text(e.key),
-                  onTap: () {
-                    onSetImage(e.value);
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Gambar produk diubah.')),
-                    );
-                  },
                 ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Atau tempel URL gambar:',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: urlCtrl,
-                keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  labelText: 'https://...',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () {
-                    final v = urlCtrl.text.trim();
-                    if (v.isEmpty || !v.startsWith('http')) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Tempel URL gambar yang valid.'),
-                        ),
-                      );
-                      return;
-                    }
-                    onSetImage(v);
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Gambar produk diubah.')),
-                    );
-                  },
-                  child: const Text('Pakai URL Ini'),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: () {
-                    onSetImage(null);
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Gambar dikembalikan ke gambar bawaan.'),
-                      ),
-                    );
-                  },
-                  child: const Text('Hapus Perubahan Gambar'),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Tutup'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Tutup'),
-          ),
-        ],
       ),
     );
-    urlCtrl.dispose();
+  }
+
+  // Dialog login pemilik Supabase. Mengembalikan email bila login berhasil,
+  // null bila dibatalkan. Password tidak disimpan sebagai teks di mana pun.
+  // Dialog login pemilik Supabase. Mengembalikan email bila login berhasil,
+  // null bila dibatalkan. Password tidak disimpan sebagai teks di mana pun.
+  Future<String?> _showOwnerLoginDialog(BuildContext context) {
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => _OwnerLoginDialog(onSignIn: onOwnerSignIn),
+    );
   }
 
   Future<void> _editPrice(BuildContext context) async {
@@ -1297,6 +1486,100 @@ class ProductDetailPage extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// Dialog login pemilik Supabase (widget tersendiri supaya controller
+// TextField di-dispose oleh framework saat dialog dilepas, bukan manual
+// setelah showDialog kembali — dispose manual bisa balapan dengan rebuild
+// saat animasi pop dan memicu "used after being disposed").
+class _OwnerLoginDialog extends StatefulWidget {
+  const _OwnerLoginDialog({required this.onSignIn});
+  // Mengembalikan null bila login berhasil, atau pesan error.
+  final Future<String?> Function(String email, String password)? onSignIn;
+  @override
+  State<_OwnerLoginDialog> createState() => _OwnerLoginDialogState();
+}
+
+class _OwnerLoginDialogState extends State<_OwnerLoginDialog> {
+  final _emailCtrl = TextEditingController(text: 'danryu655@gmail.com');
+  final _passCtrl = TextEditingController();
+  var _error = '';
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Login Pemilik Supabase'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _emailCtrl,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(
+              labelText: 'Email pemilik',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _passCtrl,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'Password',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          if (_error.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(_error, style: const TextStyle(color: Colors.red)),
+          ],
+          const SizedBox(height: 8),
+          const Text(
+            'Akun ini dibuat di dashboard Supabase (Authentication → Users). '
+            'Login sekali saja — sesi tersimpan aman di HP ini.',
+            style: TextStyle(color: Colors.grey, fontSize: 12),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () async {
+            final email = _emailCtrl.text.trim();
+            final pass = _passCtrl.text;
+            if (email.isEmpty || pass.isEmpty) {
+              setState(() => _error = 'Isi email dan password.');
+              return;
+            }
+            final signIn = widget.onSignIn;
+            if (signIn == null) {
+              setState(() => _error = 'Login pemilik belum tersedia.');
+              return;
+            }
+            final err = await signIn(email, pass);
+            if (!context.mounted) return;
+            if (err != null) {
+              setState(() => _error = err);
+              return;
+            }
+            Navigator.pop(context, email);
+          },
+          child: const Text('Login'),
+        ),
+      ],
     );
   }
 }

@@ -150,6 +150,28 @@ aktifkan Supabase (bagian 7).
 5. Foto produk asli lebih baik daripada gambar ilustrasi — kalau sudah ada
    foto asli di galeri, pakai tombol galeri di atas.
 
+### Upload foto supaya dilihat semua pelanggan (Supabase Storage)
+
+Foto galeri di atas hanya tampil di HP ini. Supaya foto tampil di semua
+HP pelanggan, unggah ke Supabase Storage:
+
+1. Siapkan dulu di dashboard Supabase (sekali saja): jalankan
+   `supabase/acpm_storage.sql` di SQL Editor (membuat bucket publik
+   `acpm-images`), lalu buat akun pemilik di **Authentication → Users →
+   Add user** (email `danryu655@gmail.com`, password pilihanmu, centang
+   **Auto Confirm User**).
+2. Di aplikasi (Mode Admin), buka detail produk → **Ubah Gambar** →
+   bagian **Untuk semua pelanggan (Supabase)** → **Login Pemilik
+   Supabase** (isi email + password pemilik; login sekali saja, sesi
+   tersimpan aman di HP ini).
+3. Ketuk **Upload Foto ke Supabase**, pilih foto dari galeri. Foto
+   diunggah ke bucket dan tautannya disimpan ke produk — semua pelanggan
+   melihat foto baru itu saat katalog dimuat dari Supabase.
+4. **Keluar dari Login Pemilik** ada di dialog yang sama bila perlu.
+5. Bila upload gagal dengan pesan "Bucket acpm-images belum ada", jalankan
+   dulu SQL langkah 1. Bila "Email atau password pemilik salah", periksa
+   akun pemilik di dashboard (langkah 1).
+
 ### Ubah nomor WhatsApp toko
 
 1. Ketuk ikon gerigi **Pengaturan** di kanan atas halaman utama.
@@ -164,21 +186,19 @@ itu sesudahnya tidak akan melihat tombol edit apa pun.
 
 ---
 
-## 7. Supabase (opsional, untuk harga online)
+## 7. Supabase (harga + foto online)
 
-Saat ini aplikasi memakai data lokal di dalam APK (offline-first). Supaya
-harga dan produk bisa diubah dari satu tempat dan terlihat di semua HP
-pelanggan, perlu database Supabase sendiri:
+Aplikasi memakai data lokal di dalam APK (offline-first) dan memuat katalog
+dari Supabase bila ada koneksi (proyek `ipktwifbornanhrntvlb`, tabel
+`acpm_products` + `acpm_services`). Harga dan foto yang diubah lewat
+dashboard Supabase terlihat di semua HP pelanggan.
 
-1. Buat proyek baru di [Supabase](https://supabase.com/dashboard) bernama
-   `anugrah-cahaya` (jangan pakai proyek sekolah — data toko harus terpisah).
-2. Di SQL Editor proyek itu, jalankan file `supabase/acpm_schema.sql`
-   dari repo ini (membuat tabel `acpm_products` + `acpm_services` beserta
-   data 28 produk + 6 jasa).
-3. Isi `supabaseUrl` dan `supabaseAnonKey` di `lib/data/products.dart`.
-4. Build ulang APK dan bagikan versi barunya.
+Untuk upload foto dari aplikasi, siapkan bucket + akun pemilik seperti di
+bagian "Upload foto" di atas. Upload memakai login pemilik (role
+`authenticated`); tamu/pelanggan hanya bisa membaca, tidak bisa mengunggah.
 
-Selama Supabase belum diisi, aplikasi tetap jalan penuh dengan data lokal.
+Selama Supabase tidak terjangkau (mis. DNS gagal di HP), aplikasi tetap
+jalan penuh dengan data lokal.
 
 ---
 
@@ -195,5 +215,5 @@ Selama Supabase belum diisi, aplikasi tetap jalan penuh dengan data lokal.
 | Keluar dari admin | Pengaturan → Keluar dari Mode Admin |
 | Kembalikan semua harga | Mode Admin → Pengaturan → Reset Semua Harga ke Harga Web |
 
-**Versi panduan ini:** ACPM v1.0.0+4 (17 Nov 2026).
+**Versi panduan ini:** ACPM v1.0.0+8 (2 Des 2026).
 Repo: https://github.com/danryu655-ship-it/anugrah-cahaya-putra-mandiri-flutter

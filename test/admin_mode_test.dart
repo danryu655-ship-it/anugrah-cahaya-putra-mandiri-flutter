@@ -81,10 +81,7 @@ void main() {
     expect(find.byIcon(Icons.edit), findsNothing);
     // Tamu tetap bisa memesan. Tombol pesan ada di bawah lipatan halaman
     // detail (di bawah gambar + deskripsi lengkap), jadi scroll dulu.
-    await tester.scrollUntilVisible(
-      find.text('Tambah ke Keranjang'),
-      300,
-    );
+    await tester.scrollUntilVisible(find.text('Tambah ke Keranjang'), 300);
     await tester.pumpAndSettle();
     expect(find.text('Tambah ke Keranjang'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Pesan via WhatsApp'), 300);
@@ -146,6 +143,57 @@ void main() {
     expect(find.text('Pilih Foto dari Galeri HP'), findsOneWidget);
     expect(find.text('Pilih gambar kategori:'), findsOneWidget);
     expect(find.text('Pakai URL Ini'), findsOneWidget);
+  });
+
+  testWidgets('mode Admin: dialog Ubah Gambar ada bagian Supabase', (
+    tester,
+  ) async {
+    final p = products.firstWhere((e) => e.id == 'karbon-filter');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProductDetailPage(
+          product: p,
+          price: 65000,
+          isOverridden: false,
+          isAdmin: true,
+          waNumber: '6281234567890',
+          onAddToCart: () {},
+          onSetPrice: (_) {},
+          onResetPrice: () {},
+          onSetImage: (_) {},
+          onOwnerSignIn: (_, _) async => null,
+          onOwnerSignOut: () async {},
+          onUploadImageToSupabase: () async => (true, null),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ubah Gambar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Untuk semua pelanggan (Supabase):'), findsOneWidget);
+    expect(find.text('Login Pemilik Supabase'), findsOneWidget);
+    expect(find.text('Upload Foto ke Supabase'), findsNothing);
+    // Login dialog: validasi kosong + login sukses.
+    await tester.ensureVisible(find.text('Login Pemilik Supabase'));
+    await tester.tap(find.text('Login Pemilik Supabase'));
+    await tester.pumpAndSettle();
+    expect(find.text('Email pemilik'), findsOneWidget);
+    await tester.tap(find.text('Login'));
+    await tester.pumpAndSettle();
+    expect(find.text('Isi email dan password.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'password-pemilik');
+    await tester.tap(find.text('Login'));
+    await tester.pumpAndSettle();
+    expect(find.text('Login sebagai danryu655@gmail.com'), findsOneWidget);
+    expect(find.text('Upload Foto ke Supabase'), findsOneWidget);
+    // Upload sukses: dialog tertutup + snackbar tampil.
+    await tester.ensureVisible(find.text('Upload Foto ke Supabase'));
+    await tester.tap(find.text('Upload Foto ke Supabase'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Foto diunggah — semua pelanggan akan melihatnya.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('override file galeri yang hilang jatuh ke gambar bawaan', (
