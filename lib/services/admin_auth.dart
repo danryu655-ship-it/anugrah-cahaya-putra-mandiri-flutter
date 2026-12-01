@@ -15,6 +15,7 @@
 // Untuk mengganti PIN: hitung SHA-256 dari PIN baru, ganti konstanta ini,
 // lalu build ulang APK.
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 
@@ -79,8 +80,7 @@ Future<void> showAdminPinDialog(
               ),
               if (error.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text(error,
-                    style: const TextStyle(color: Colors.red)),
+                Text(error, style: const TextStyle(color: Colors.red)),
               ],
             ],
           ),
@@ -107,7 +107,10 @@ Future<void> showAdminPinDialog(
   ctrl.dispose();
   if (ok == true && context.mounted) {
     onUnlocked(true);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Mode Admin aktif — harga & nomor WA bisa diubah.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Mode Admin aktif — harga & nomor WA bisa diubah.'),
+      ),
+    );
   }
 }

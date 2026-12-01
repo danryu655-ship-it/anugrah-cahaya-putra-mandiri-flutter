@@ -3,17 +3,19 @@
 // lokal di lib/data/products.dart (offline-first). Supabase pernah tidak
 // bisa di-resolve DNS-nya di HP user, jadi fallback lokal ini wajib ada.
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import '../data/products.dart';
 
 bool get supabaseConfigured =>
     supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
 Map<String, String> get _headers => {
-      'apikey': supabaseAnonKey,
-      'Authorization': 'Bearer $supabaseAnonKey',
-      'Accept': 'application/json',
-    };
+  'apikey': supabaseAnonKey,
+  'Authorization': 'Bearer $supabaseAnonKey',
+  'Accept': 'application/json',
+};
 
 Future<List<Product>?> fetchRemoteProducts() async {
   if (!supabaseConfigured) return null;
@@ -21,7 +23,8 @@ Future<List<Product>?> fetchRemoteProducts() async {
     final res = await http
         .get(
           Uri.parse(
-              '$supabaseUrl/rest/v1/acpm_products?select=*&order=sort_order'),
+            '$supabaseUrl/rest/v1/acpm_products?select=*&order=sort_order',
+          ),
           headers: _headers,
         )
         .timeout(const Duration(seconds: 10));
@@ -50,8 +53,7 @@ Future<bool> updateRemotePrice(String productId, double? price) async {
   try {
     final res = await http
         .patch(
-          Uri.parse(
-              '$supabaseUrl/rest/v1/acpm_products?id=eq.$productId'),
+          Uri.parse('$supabaseUrl/rest/v1/acpm_products?id=eq.$productId'),
           headers: {
             ..._headers,
             'Content-Type': 'application/json',
@@ -76,8 +78,7 @@ Future<bool> updateRemoteImage(String productId, String imageUrl) async {
   try {
     final res = await http
         .patch(
-          Uri.parse(
-              '$supabaseUrl/rest/v1/acpm_products?id=eq.$productId'),
+          Uri.parse('$supabaseUrl/rest/v1/acpm_products?id=eq.$productId'),
           headers: {
             ..._headers,
             'Content-Type': 'application/json',
@@ -98,7 +99,8 @@ Future<List<ServiceItem>?> fetchRemoteServices() async {
     final res = await http
         .get(
           Uri.parse(
-              '$supabaseUrl/rest/v1/acpm_services?select=*&order=sort_order'),
+            '$supabaseUrl/rest/v1/acpm_services?select=*&order=sort_order',
+          ),
           headers: _headers,
         )
         .timeout(const Duration(seconds: 10));

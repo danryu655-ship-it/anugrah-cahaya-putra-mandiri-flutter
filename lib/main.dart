@@ -1,11 +1,15 @@
 import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import 'data/products.dart';
 import 'services/acpm_supabase.dart';
 import 'services/admin_auth.dart';
+import 'services/product_images.dart';
 
 void main() => runApp(const AnugrahCahayaApp());
 
@@ -29,11 +33,11 @@ String priceText(double? price) =>
     price == null ? 'Hubungi Kami' : formatIDR(price);
 
 IconData iconForCategory(String category) => switch (category) {
-      'Paket Depot' => Icons.store,
-      'Mesin RO' => Icons.water_drop,
-      'Pasir & Media' => Icons.grain,
-      _ => Icons.build,
-    };
+  'Paket Depot' => Icons.store,
+  'Mesin RO' => Icons.water_drop,
+  'Pasir & Media' => Icons.grain,
+  _ => Icons.build,
+};
 
 class CartItem {
   CartItem({required this.kind, required this.id, required this.qty});
@@ -43,14 +47,17 @@ class CartItem {
   String get key => '$kind:$id';
   Map<String, dynamic> toJson() => {'kind': kind, 'id': id, 'qty': qty};
   factory CartItem.fromJson(Map<String, dynamic> j) => CartItem(
-        kind: j['kind'] as String? ?? 'product',
-        id: j['id'] as String? ?? '',
-        qty: (j['qty'] as num? ?? 1).toInt(),
-      );
+    kind: j['kind'] as String? ?? 'product',
+    id: j['id'] as String? ?? '',
+    qty: (j['qty'] as num? ?? 1).toInt(),
+  );
 }
 
 Future<void> showWaDialog(
-    BuildContext context, String waNumber, String message) async {
+  BuildContext context,
+  String waNumber,
+  String message,
+) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -60,8 +67,10 @@ Future<void> showWaDialog(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Nomor WA: $waNumber',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              'Nomor WA: $waNumber',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(12),
@@ -72,8 +81,10 @@ Future<void> showWaDialog(
               child: Text(message),
             ),
             const SizedBox(height: 8),
-            const Text(priceDisclaimer,
-                style: TextStyle(color: Colors.grey, fontSize: 12)),
+            const Text(
+              priceDisclaimer,
+              style: TextStyle(color: Colors.grey, fontSize: 12),
+            ),
           ],
         ),
       ),
@@ -82,8 +93,8 @@ Future<void> showWaDialog(
           onPressed: () {
             Clipboard.setData(ClipboardData(text: message));
             Navigator.pop(ctx, false);
-            ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Pesan disalin.')));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(const SnackBar(content: Text('Pesan disalin.')));
           },
           child: const Text('Salin Pesan'),
         ),
@@ -97,12 +108,17 @@ Future<void> showWaDialog(
   );
   if (ok == true) {
     final uri = Uri.parse(
-        'https://wa.me/$waNumber?text=${Uri.encodeComponent(message)}');
+      'https://wa.me/$waNumber?text=${Uri.encodeComponent(message)}',
+    );
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
           content: Text(
-              'WhatsApp tidak bisa dibuka — pesan sudah disiapkan, silakan salin manual.')));
+            'WhatsApp tidak bisa dibuka — pesan sudah disiapkan, silakan salin manual.',
+          ),
+        ),
+      );
     }
   }
 }
@@ -208,7 +224,9 @@ class _HomePageState extends State<HomePage> {
   Future<void> _saveCart() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-        'acpm_cart', jsonEncode(_cart.map((e) => e.toJson()).toList()));
+      'acpm_cart',
+      jsonEncode(_cart.map((e) => e.toJson()).toList()),
+    );
   }
 
   Future<void> _saveOverrides() async {
@@ -218,12 +236,13 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _saveImageOverrides() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-        'acpm_image_overrides', jsonEncode(_imageOverrides));
+    await prefs.setString('acpm_image_overrides', jsonEncode(_imageOverrides));
   }
 
-  // Admin: ganti gambar produk. [value] = path aset kategori atau URL gambar.
-  // null = hapus override (kembali ke gambar bawaan / foto Supabase).
+  // Admin: ganti gambar produk. [value] = path file galeri ('file:...'),
+  // URL gambar, atau path aset kategori. null = hapus override (kembali
+  // ke gambar bawaan / foto Supabase). Foto galeri hanya tersimpan di
+  // HP ini, tidak dikirim ke mana pun.
   void _setImageOverride(String productId, String? value) {
     setState(() {
       if (value == null || value.trim().isEmpty) {
@@ -277,8 +296,9 @@ class _HomePageState extends State<HomePage> {
       }
     });
     _saveCart();
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Ditambahkan ke keranjang.')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Ditambahkan ke keranjang.')));
   }
 
   void _changeQty(String key, int delta) {
@@ -318,15 +338,18 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _enterAdmin() {
-    showAdminPinDialog(context, onUnlocked: (_) {
-      setState(() => _isAdmin = true);
-    });
+    showAdminPinDialog(
+      context,
+      onUnlocked: (_) {
+        setState(() => _isAdmin = true);
+      },
+    );
   }
 
   void _exitAdmin() {
     setState(() => _isAdmin = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Keluar dari Mode Admin.')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Keluar dari Mode Admin.')));
   }
 
   void _resetAllPrices() {
@@ -409,25 +432,26 @@ class _HomePageState extends State<HomePage> {
           ? const Center(child: CircularProgressIndicator())
           : switch (_tab) {
               0 => CatalogScreen(
-                  items: _catalog,
-                  onOpenDetail: _openDetail,
-                  priceOf: effectivePrice,
-                ),
+                items: _catalog,
+                onOpenDetail: _openDetail,
+                priceOf: effectivePrice,
+                imageOverrides: _imageOverrides,
+              ),
               1 => ServicesScreen(
-                  items: _serviceList,
-                  waNumber: _waNumber,
-                  onAddToCart: (id) => _addToCart('service', id),
-                ),
+                items: _serviceList,
+                waNumber: _waNumber,
+                onAddToCart: (id) => _addToCart('service', id),
+              ),
               _ => CartScreen(
-                  cart: _cart,
-                  nameOf: itemName,
-                  priceOf: itemPrice,
-                  waNumber: _waNumber,
-                  onChangeQty: _changeQty,
-                  onRemove: _removeItem,
-                  onClear: _clearCart,
-                  onOpenSettings: _openSettings,
-                ),
+                cart: _cart,
+                nameOf: itemName,
+                priceOf: itemPrice,
+                waNumber: _waNumber,
+                onChangeQty: _changeQty,
+                onRemove: _removeItem,
+                onClear: _clearCart,
+                onOpenSettings: _openSettings,
+              ),
             },
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _tab,
@@ -435,9 +459,10 @@ class _HomePageState extends State<HomePage> {
         selectedItemColor: const Color(0xFF0E6BA8),
         items: [
           const BottomNavigationBarItem(
-              icon: Icon(Icons.store), label: 'Katalog'),
-          const BottomNavigationBarItem(
-              icon: Icon(Icons.build), label: 'Jasa'),
+            icon: Icon(Icons.store),
+            label: 'Katalog',
+          ),
+          const BottomNavigationBarItem(icon: Icon(Icons.build), label: 'Jasa'),
           BottomNavigationBarItem(
             icon: const Icon(Icons.shopping_cart),
             label: cartCount > 0 ? 'Keranjang ($cartCount)' : 'Keranjang',
@@ -453,8 +478,11 @@ class _HomePageState extends State<HomePage> {
 // Tamu masuk tanpa PIN; admin masuk dengan PIN 4 digit.
 // PIN salah -> "PIN salah, coba lagi", tetap di layar ini.
 class WelcomeScreen extends StatefulWidget {
-  const WelcomeScreen(
-      {super.key, required this.onGuest, required this.onAdminUnlocked});
+  const WelcomeScreen({
+    super.key,
+    required this.onGuest,
+    required this.onAdminUnlocked,
+  });
   final VoidCallback onGuest;
   final VoidCallback onAdminUnlocked;
   @override
@@ -493,31 +521,41 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 40),
-              Image.asset('assets/logo_full.png', height: 150,
-                  fit: BoxFit.contain),
+              Image.asset(
+                'assets/logo_full.png',
+                height: 150,
+                fit: BoxFit.contain,
+              ),
               const SizedBox(height: 24),
-              const Text('ACPM',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 64,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0B3D66))),
+              const Text(
+                'ACPM',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 64,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0B3D66),
+                ),
+              ),
               const SizedBox(height: 32),
               Card(
                 elevation: 4,
                 shadowColor: Colors.black26,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(24)),
+                  borderRadius: BorderRadius.circular(24),
+                ),
                 child: Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('Login Admin',
-                          style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF0B3D66))),
+                      const Text(
+                        'Login Admin',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0B3D66),
+                        ),
+                      ),
                       const SizedBox(height: 16),
                       TextField(
                         controller: _pin,
@@ -530,47 +568,55 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           filled: true,
                           fillColor: Colors.grey.shade100,
                           border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12)),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           counterText: '',
                         ),
                         onSubmitted: (_) => _tryAdminLogin(),
                       ),
                       if (_error.isNotEmpty) ...[
                         const SizedBox(height: 8),
-                        Text(_error,
-                            style: const TextStyle(color: Colors.red)),
+                        Text(_error, style: const TextStyle(color: Colors.red)),
                       ],
                       const SizedBox(height: 16),
                       FilledButton(
                         onPressed: _tryAdminLogin,
                         style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFF0E6BA8),
-                          padding:
-                              const EdgeInsets.symmetric(vertical: 16),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16)),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                         ),
-                        child: const Text('Masuk sebagai Admin',
-                            style: TextStyle(fontSize: 18)),
+                        child: const Text(
+                          'Masuk sebagai Admin',
+                          style: TextStyle(fontSize: 18),
+                        ),
                       ),
                       const SizedBox(height: 16),
-                      const Text('atau',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.grey)),
+                      const Text(
+                        'atau',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey),
+                      ),
                       const SizedBox(height: 16),
                       OutlinedButton(
                         onPressed: widget.onGuest,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFF0E6BA8),
                           side: const BorderSide(
-                              color: Color(0xFF0E6BA8), width: 1.5),
-                          padding:
-                              const EdgeInsets.symmetric(vertical: 16),
+                            color: Color(0xFF0E6BA8),
+                            width: 1.5,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16)),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                         ),
-                        child: const Text('Masuk sebagai Tamu',
-                            style: TextStyle(fontSize: 18)),
+                        child: const Text(
+                          'Masuk sebagai Tamu',
+                          style: TextStyle(fontSize: 18),
+                        ),
                       ),
                     ],
                   ),
@@ -604,14 +650,17 @@ const List<String> categories = [
 ];
 
 class CatalogScreen extends StatefulWidget {
-  const CatalogScreen(
-      {super.key,
-      required this.items,
-      required this.onOpenDetail,
-      required this.priceOf});
+  const CatalogScreen({
+    super.key,
+    required this.items,
+    required this.onOpenDetail,
+    required this.priceOf,
+    required this.imageOverrides,
+  });
   final List<Product> items;
   final ValueChanged<Product> onOpenDetail;
   final double? Function(Product) priceOf;
+  final Map<String, String> imageOverrides;
   @override
   State<CatalogScreen> createState() => _CatalogScreenState();
 }
@@ -634,8 +683,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
           width: double.infinity,
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Image.asset('assets/logo_full.png', height: 84,
-              fit: BoxFit.contain),
+          child: Image.asset(
+            'assets/logo_full.png',
+            height: 84,
+            fit: BoxFit.contain,
+          ),
         ),
         Container(
           width: double.infinity,
@@ -644,15 +696,19 @@ class _CatalogScreenState extends State<CatalogScreen> {
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Anugrah Cahaya Putra Mandiri',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold)),
+              Text(
+                'Anugrah Cahaya Putra Mandiri',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               SizedBox(height: 4),
               Text(
-                  'SPESIALIS DEPOT AIR MINUM — katalog produk & paket usaha: sparepart, mesin RO, pasir & media filter.',
-                  style: TextStyle(color: Colors.white70)),
+                'SPESIALIS DEPOT AIR MINUM — katalog produk & paket usaha: sparepart, mesin RO, pasir & media filter.',
+                style: TextStyle(color: Colors.white70),
+              ),
             ],
           ),
         ),
@@ -685,8 +741,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
         ),
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Text(priceDisclaimer,
-              style: TextStyle(color: Colors.orange, fontSize: 12)),
+          child: Text(
+            priceDisclaimer,
+            style: TextStyle(color: Colors.orange, fontSize: 12),
+          ),
         ),
         const SizedBox(height: 4),
         Expanded(
@@ -700,30 +758,17 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     final price = widget.priceOf(p);
                     return Card(
                       child: ListTile(
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.asset(
-                            p.imageAsset,
-                            width: 56,
-                            height: 56,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Image.asset(
-                              categoryImage[p.category] ??
-                                  'assets/category_sparepart.png',
-                              width: 56,
-                              height: 56,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => CircleAvatar(
-                                backgroundColor: const Color(0xFF0E6BA8),
-                                foregroundColor: Colors.white,
-                                child: Icon(iconForCategory(p.category)),
-                              ),
-                            ),
-                          ),
+                        leading: ProductImageView(
+                          product: p,
+                          overrideSource: widget.imageOverrides[p.id],
+                          height: 56,
+                          width: 56,
+                          radius: 8,
                         ),
                         title: Text(p.name),
                         subtitle: Text(
-                            '${p.category}${p.unitNote.isEmpty ? '' : ' • ${p.unitNote}'}${p.badge.isEmpty ? '' : '\n${p.badge}'}'),
+                          '${p.category}${p.unitNote.isEmpty ? '' : ' • ${p.unitNote}'}${p.badge.isEmpty ? '' : '\n${p.badge}'}',
+                        ),
                         isThreeLine: p.badge.isNotEmpty,
                         trailing: Text(
                           priceText(price),
@@ -748,55 +793,106 @@ class _CatalogScreenState extends State<CatalogScreen> {
 // ---------------- DETAIL PRODUK ----------------
 
 // Gambar produk: override admin dulu, lalu foto Supabase, lalu ilustrasi kategori.
-// [overrideSource] = path aset kategori atau URL gambar (dari admin).
-class _ProductImage extends StatelessWidget {
-  const _ProductImage({required this.product, this.overrideSource});
+// [overrideSource] = 'file:<path>' (foto galeri di HP ini), URL gambar,
+// atau path aset kategori. Dipakai di halaman detail (besar) dan di
+// daftar katalog (kecil, 56x56). File galeri yang sudah tidak ada di HP
+// otomatis jatuh kembali ke gambar bawaan.
+class ProductImageView extends StatelessWidget {
+  const ProductImageView({
+    super.key,
+    required this.product,
+    this.overrideSource,
+    this.height = 200,
+    this.width,
+    this.radius = 12,
+  });
   final Product product;
   final String? overrideSource;
+  final double height;
+  final double? width;
+  final double radius;
+
   @override
   Widget build(BuildContext context) {
-    final categoryAsset = categoryImage[product.category] ??
-        'assets/category_sparepart.png';
+    final w = width ?? double.infinity;
+    final categoryAsset =
+        categoryImage[product.category] ?? 'assets/category_sparepart.png';
     // Gambar produk sendiri dulu; bila gagal, gambar kategori; lalu ikon.
-    final fallback = Image.asset(product.imageAsset,
-        height: 200,
-        width: double.infinity,
+    final fallback = Image.asset(
+      product.imageAsset,
+      height: height,
+      width: w,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => Image.asset(
+        categoryAsset,
+        height: height,
+        width: w,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => Image.asset(categoryAsset,
-            height: 200, width: double.infinity, fit: BoxFit.cover));
+        errorBuilder: (_, _, _) => Container(
+          height: height,
+          width: w,
+          color: const Color(0xFF0E6BA8),
+          child: Icon(
+            iconForCategory(product.category),
+            color: Colors.white,
+            size: 28,
+          ),
+        ),
+      ),
+    );
+    Widget wrap(Widget child) =>
+        ClipRRect(borderRadius: BorderRadius.circular(radius), child: child);
     final override = overrideSource;
     if (override != null && override.isNotEmpty) {
-      if (override.startsWith('http')) {
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Image.network(override,
-              height: 200,
-              width: double.infinity,
+      if (override.startsWith('file:')) {
+        final file = File(override.substring(5));
+        if (file.existsSync()) {
+          return wrap(
+            Image.file(
+              file,
+              height: height,
+              width: w,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => fallback),
+              errorBuilder: (_, _, _) => fallback,
+            ),
+          );
+        }
+        // File sudah tidak ada (mis. data aplikasi dihapus) -> fallback.
+      } else if (override.startsWith('http')) {
+        return wrap(
+          Image.network(
+            override,
+            height: height,
+            width: w,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => fallback,
+          ),
+        );
+      } else {
+        return wrap(
+          Image.asset(
+            override,
+            height: height,
+            width: w,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => fallback,
+          ),
         );
       }
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Image.asset(override,
-            height: 200,
-            width: double.infinity,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => fallback),
-      );
     }
     final url = product.imageUrl;
     if (url != null && url.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Image.network(url,
-            height: 200,
-            width: double.infinity,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => fallback),
+      return wrap(
+        Image.network(
+          url,
+          height: height,
+          width: w,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        ),
       );
     }
-    return ClipRRect(borderRadius: BorderRadius.circular(12), child: fallback);
+    return wrap(fallback);
   }
 }
 
@@ -836,28 +932,74 @@ class ProductDetailPage extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Pilih gambar kategori:',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              ...categoryImage.entries.map((e) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: Image.asset(e.value,
-                          width: 48, height: 48, fit: BoxFit.cover),
-                    ),
-                    title: Text(e.key),
-                    onTap: () {
-                      onSetImage(e.value);
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () async {
+                    try {
+                      final saved = await pickAndSaveProductImage(product.id);
+                      if (!context.mounted) return;
+                      if (saved == null) return; // pengguna membatalkan
+                      onSetImage(saved);
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text('Gambar produk diubah.')));
-                    },
-                  )),
+                        const SnackBar(
+                          content: Text('Gambar produk diubah dari galeri.'),
+                        ),
+                      );
+                    } catch (_) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Tidak bisa membuka galeri — periksa izin aplikasi.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.photo_library),
+                  label: const Text('Pilih Foto dari Galeri HP'),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Foto disimpan di HP ini saja.',
+                style: TextStyle(color: Colors.grey, fontSize: 12),
+              ),
               const SizedBox(height: 12),
-              const Text('Atau tempel URL gambar:',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const Text(
+                'Pilih gambar kategori:',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              ...categoryImage.entries.map(
+                (e) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: Image.asset(
+                      e.value,
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  title: Text(e.key),
+                  onTap: () {
+                    onSetImage(e.value);
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Gambar produk diubah.')),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Atau tempel URL gambar:',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 8),
               TextField(
                 controller: urlCtrl,
@@ -875,14 +1017,17 @@ class ProductDetailPage extends StatelessWidget {
                     final v = urlCtrl.text.trim();
                     if (v.isEmpty || !v.startsWith('http')) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text('Tempel URL gambar yang valid.')));
+                        const SnackBar(
+                          content: Text('Tempel URL gambar yang valid.'),
+                        ),
+                      );
                       return;
                     }
                     onSetImage(v);
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Gambar produk diubah.')));
+                      const SnackBar(content: Text('Gambar produk diubah.')),
+                    );
                   },
                   child: const Text('Pakai URL Ini'),
                 ),
@@ -894,8 +1039,11 @@ class ProductDetailPage extends StatelessWidget {
                   onPressed: () {
                     onSetImage(null);
                     Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('Gambar dikembalikan ke gambar bawaan.')));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Gambar dikembalikan ke gambar bawaan.'),
+                      ),
+                    );
                   },
                   child: const Text('Hapus Perubahan Gambar'),
                 ),
@@ -905,8 +1053,9 @@ class ProductDetailPage extends StatelessWidget {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Tutup')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Tutup'),
+          ),
         ],
       ),
     );
@@ -915,7 +1064,8 @@ class ProductDetailPage extends StatelessWidget {
 
   Future<void> _editPrice(BuildContext context) async {
     final ctrl = TextEditingController(
-        text: price == null ? '' : price!.round().toString());
+      text: price == null ? '' : price!.round().toString(),
+    );
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -942,11 +1092,13 @@ class ProductDetailPage extends StatelessWidget {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, ctrl.text),
-              child: const Text('Simpan')),
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: const Text('Simpan'),
+          ),
         ],
       ),
     );
@@ -955,17 +1107,19 @@ class ProductDetailPage extends StatelessWidget {
     if (trimmed.isEmpty) {
       onSetPrice(null);
     } else {
-      final v =
-          double.tryParse(trimmed.replaceAll('.', '').replaceAll(',', '.'));
+      final v = double.tryParse(
+        trimmed.replaceAll('.', '').replaceAll(',', '.'),
+      );
       if (v == null || v < 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Harga tidak valid.')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Harga tidak valid.')));
         return;
       }
       onSetPrice(v);
     }
     ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Harga diperbarui di HP ini.')));
+      const SnackBar(content: Text('Harga diperbarui di HP ini.')),
+    );
   }
 
   @override
@@ -988,146 +1142,160 @@ class ProductDetailPage extends StatelessWidget {
             ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _ProductImage(product: product, overrideSource: imageOverride),
-          const SizedBox(height: 8),
-          const Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline, size: 16, color: Colors.grey),
-              SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  imageDisplayNote,
-                  style: TextStyle(
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            ProductImageView(product: product, overrideSource: imageOverride),
+            const SizedBox(height: 8),
+            const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, size: 16, color: Colors.grey),
+                SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    imageDisplayNote,
+                    style: TextStyle(
                       color: Colors.grey,
                       fontSize: 12,
-                      fontStyle: FontStyle.italic),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Chip(label: Text(product.category)),
-              if (product.badge.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                Chip(
-                  label: Text(product.badge),
-                  backgroundColor: Colors.orange.shade100,
-                ),
-              ],
-              if (isOverridden) ...[
-                const SizedBox(width: 8),
-                const Chip(label: Text('Harga diubah')),
-              ],
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(product.name,
-              style:
-                  const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Text(
-            priceText(price),
-            style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF0E6BA8)),
-          ),
-          if (product.unitNote.isNotEmpty) Text(product.unitNote),
-          const SizedBox(height: 8),
-          const Text(priceDisclaimer,
-              style: TextStyle(color: Colors.orange, fontSize: 12)),
-          if (product.description.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            const Text('Deskripsi',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            Text(product.description),
-          ],
-          if (product.specs.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            const Text('Spesifikasi Lengkap',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            ...product.specs.map((s) => ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.check,
-                      color: Color(0xFF0E6BA8)),
-                  title: Text(s),
-                )),
-          ],
-          if (product.warranty.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Card(
-              color: Colors.green.shade50,
-              child: ListTile(
-                leading: const Icon(Icons.verified, color: Colors.green),
-                title: const Text('Jaminan Garansi'),
-                subtitle: Text(product.warranty),
-              ),
-            ),
-          ],
-          // Hanya admin yang melihat tombol edit harga & gambar.
-          if (isAdmin) ...[
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _editPrice(context),
-                    icon: const Icon(Icons.edit),
-                    label: const Text('Edit Harga'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (isOverridden)
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        onResetPrice();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                                content: Text(
-                                    'Harga dikembalikan ke harga web.')));
-                      },
-                      icon: const Icon(Icons.restore),
-                      label: const Text('Reset ke Harga Web'),
+                      fontStyle: FontStyle.italic,
                     ),
                   ),
+                ),
               ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Chip(label: Text(product.category)),
+                if (product.badge.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Chip(
+                    label: Text(product.badge),
+                    backgroundColor: Colors.orange.shade100,
+                  ),
+                ],
+                if (isOverridden) ...[
+                  const SizedBox(width: 8),
+                  const Chip(label: Text('Harga diubah')),
+                ],
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              product.name,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              priceText(price),
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF0E6BA8),
+              ),
+            ),
+            if (product.unitNote.isNotEmpty) Text(product.unitNote),
+            const SizedBox(height: 8),
+            const Text(
+              priceDisclaimer,
+              style: TextStyle(color: Colors.orange, fontSize: 12),
+            ),
+            if (product.description.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              const Text(
+                'Deskripsi',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              Text(product.description),
+            ],
+            if (product.specs.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              const Text(
+                'Spesifikasi Lengkap',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              ...product.specs.map(
+                (s) => ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.check, color: Color(0xFF0E6BA8)),
+                  title: Text(s),
+                ),
+              ),
+            ],
+            if (product.warranty.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Card(
+                color: Colors.green.shade50,
+                child: ListTile(
+                  leading: const Icon(Icons.verified, color: Colors.green),
+                  title: const Text('Jaminan Garansi'),
+                  subtitle: Text(product.warranty),
+                ),
+              ),
+            ],
+            // Hanya admin yang melihat tombol edit harga & gambar.
+            if (isAdmin) ...[
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _editPrice(context),
+                      icon: const Icon(Icons.edit),
+                      label: const Text('Edit Harga'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (isOverridden)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          onResetPrice();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Harga dikembalikan ke harga web.'),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.restore),
+                        label: const Text('Reset ke Harga Web'),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _changeImage(context),
+                  icon: const Icon(Icons.image),
+                  label: const Text('Ubah Gambar'),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: onAddToCart,
+                icon: const Icon(Icons.add_shopping_cart),
+                label: const Text('Tambah ke Keranjang'),
+              ),
             ),
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: () => _changeImage(context),
-                icon: const Icon(Icons.image),
-                label: const Text('Ubah Gambar'),
+                onPressed: () => showWaDialog(context, waNumber, message),
+                icon: const Icon(Icons.chat),
+                label: const Text('Pesan via WhatsApp'),
               ),
             ),
           ],
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: onAddToCart,
-              icon: const Icon(Icons.add_shopping_cart),
-              label: const Text('Tambah ke Keranjang'),
-            ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: () => showWaDialog(context, waNumber, message),
-              icon: const Icon(Icons.chat),
-              label: const Text('Pesan via WhatsApp'),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1136,11 +1304,12 @@ class ProductDetailPage extends StatelessWidget {
 // ---------------- JASA ----------------
 
 class ServicesScreen extends StatelessWidget {
-  const ServicesScreen(
-      {super.key,
-      required this.items,
-      required this.waNumber,
-      required this.onAddToCart});
+  const ServicesScreen({
+    super.key,
+    required this.items,
+    required this.waNumber,
+    required this.onAddToCart,
+  });
   final List<ServiceItem> items;
   final String waNumber;
   final ValueChanged<String> onAddToCart;
@@ -1149,10 +1318,15 @@ class ServicesScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // Gambar tampil penuh (rasio asli), tidak di-crop — teknisi dan
+        // peralatan terlihat utuh.
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Image.asset(serviceImage,
-              height: 160, width: double.infinity, fit: BoxFit.cover),
+          child: Image.asset(
+            serviceImage,
+            width: double.infinity,
+            fit: BoxFit.contain,
+          ),
         ),
         const SizedBox(height: 8),
         const Row(
@@ -1164,67 +1338,77 @@ class ServicesScreen extends StatelessWidget {
               child: Text(
                 imageDisplayNote,
                 style: TextStyle(
-                    color: Colors.grey,
-                    fontSize: 12,
-                    fontStyle: FontStyle.italic),
+                  color: Colors.grey,
+                  fontSize: 12,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        const Text('Jasa Pemasangan',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const Text(
+          'Jasa Pemasangan',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 4),
         const Text(serviceNote, style: TextStyle(color: Colors.orange)),
         const SizedBox(height: 12),
-        ...items.map((s) => Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const CircleAvatar(
-                        backgroundColor: Color(0xFF0E6BA8),
-                        foregroundColor: Colors.white,
-                        child: Icon(Icons.build),
+        ...items.map(
+          (s) => Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFF0E6BA8),
+                      foregroundColor: Colors.white,
+                      child: Icon(Icons.build),
+                    ),
+                    title: Text(
+                      s.name,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(s.description),
+                    trailing: const Text(
+                      'Hubungi Kami',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.orange,
                       ),
-                      title: Text(s.name,
-                          style: const TextStyle(fontWeight: FontWeight.bold)),
-                      subtitle: Text(s.description),
-                      trailing: const Text('Hubungi Kami',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.orange)),
                     ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => onAddToCart(s.id),
-                            icon: const Icon(Icons.add_shopping_cart),
-                            label: const Text('Keranjang'),
-                          ),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => onAddToCart(s.id),
+                          icon: const Icon(Icons.add_shopping_cart),
+                          label: const Text('Keranjang'),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () => showWaDialog(
-                              context,
-                              waNumber,
-                              'Halo, saya mau tanya jasa ${s.name}. Berapa biayanya?',
-                            ),
-                            icon: const Icon(Icons.chat),
-                            label: const Text('Tanya via WA'),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () => showWaDialog(
+                            context,
+                            waNumber,
+                            'Halo, saya mau tanya jasa ${s.name}. Berapa biayanya?',
                           ),
+                          icon: const Icon(Icons.chat),
+                          label: const Text('Tanya via WA'),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            )),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -1268,7 +1452,7 @@ class CartScreen extends StatelessWidget {
       }
     }
     final lines = <String>[
-      'Halo, saya mau pesan dari Anugrah Cahaya Putra Mandiri:'
+      'Halo, saya mau pesan dari Anugrah Cahaya Putra Mandiri:',
     ];
     for (final item in cart) {
       final p = priceOf(item);
@@ -1284,38 +1468,50 @@ class CartScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('Keranjang',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const Text(
+          'Keranjang',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 4),
-        const Text('Keranjang tersimpan offline di HP.',
-            style: TextStyle(color: Colors.grey)),
+        const Text(
+          'Keranjang tersimpan offline di HP.',
+          style: TextStyle(color: Colors.grey),
+        ),
         const SizedBox(height: 12),
         if (cart.isEmpty)
           const Padding(
             padding: EdgeInsets.all(24),
             child: Center(
-                child: Text(
-                    'Keranjang masih kosong.\nTambahkan produk dari Katalog atau jasa dari tab Jasa.')),
+              child: Text(
+                'Keranjang masih kosong.\nTambahkan produk dari Katalog atau jasa dari tab Jasa.',
+              ),
+            ),
           ),
         ...cart.map((item) {
           final p = priceOf(item);
           return Card(
             child: ListTile(
               title: Text(nameOf(item)),
-              subtitle: Text(p == null
-                  ? 'Hubungi Kami — harga dikonfirmasi via WA'
-                  : '${formatIDR(p)} / item'),
+              subtitle: Text(
+                p == null
+                    ? 'Hubungi Kami — harga dikonfirmasi via WA'
+                    : '${formatIDR(p)} / item',
+              ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                      icon: const Icon(Icons.remove),
-                      onPressed: () => onChangeQty(item.key, -1)),
-                  Text('${item.qty}',
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                    icon: const Icon(Icons.remove),
+                    onPressed: () => onChangeQty(item.key, -1),
+                  ),
+                  Text(
+                    '${item.qty}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                   IconButton(
-                      icon: const Icon(Icons.add),
-                      onPressed: () => onChangeQty(item.key, 1)),
+                    icon: const Icon(Icons.add),
+                    onPressed: () => onChangeQty(item.key, 1),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.delete, color: Colors.red),
                     onPressed: () => onRemove(item.key),
@@ -1337,11 +1533,17 @@ class CartScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Total (item berhaga):',
-                          style: TextStyle(fontWeight: FontWeight.bold)),
-                      Text(formatIDR(total),
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 18)),
+                      const Text(
+                        'Total (item berhaga):',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        formatIDR(total),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
                     ],
                   ),
                   if (hasUnpriced)
@@ -1350,8 +1552,10 @@ class CartScreen extends StatelessWidget {
                       style: TextStyle(color: Colors.orange, fontSize: 12),
                     ),
                   const SizedBox(height: 4),
-                  const Text(priceDisclaimer,
-                      style: TextStyle(color: Colors.grey, fontSize: 12)),
+                  const Text(
+                    priceDisclaimer,
+                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
                 ],
               ),
             ),
@@ -1415,8 +1619,9 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  late final TextEditingController _wa =
-      TextEditingController(text: widget.waNumber);
+  late final TextEditingController _wa = TextEditingController(
+    text: widget.waNumber,
+  );
 
   @override
   void dispose() {
@@ -1432,138 +1637,170 @@ class _SettingsPageState extends State<SettingsPage> {
         backgroundColor: const Color(0xFF0E6BA8),
         foregroundColor: Colors.white,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Tamu: nomor WA hanya tampil, tidak bisa diubah.
-          // Admin: bisa mengubah nomor WA.
-          const Text('Nomor WhatsApp Toko',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          if (!widget.isAdmin) ...[
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.chat, color: Color(0xFF0E6BA8)),
-                title: Text(widget.waNumber,
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: const Text('Hubungi kami di nomor ini'),
-              ),
-            ),
-          ] else ...[
-            TextField(
-              controller: _wa,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'Nomor WA (format: 628xxx)',
-                border: OutlineInputBorder(),
-              ),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            // Tamu: nomor WA hanya tampil, tidak bisa diubah.
+            // Admin: bisa mengubah nomor WA.
+            const Text(
+              'Nomor WhatsApp Toko',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            Card(
-              color: Colors.orange.shade50,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(waWarning,
-                    style: TextStyle(color: Colors.orange.shade900)),
+            if (!widget.isAdmin) ...[
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.chat, color: Color(0xFF0E6BA8)),
+                  title: Text(
+                    widget.waNumber,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text('Hubungi kami di nomor ini'),
+                ),
               ),
+            ] else ...[
+              TextField(
+                controller: _wa,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Nomor WA (format: 628xxx)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Card(
+                color: Colors.orange.shade50,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    waWarning,
+                    style: TextStyle(color: Colors.orange.shade900),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    final v = _wa.text.trim();
+                    if (v.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Nomor WA tidak boleh kosong.'),
+                        ),
+                      );
+                      return;
+                    }
+                    widget.onWaChanged(v);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Nomor WA disimpan di HP ini.'),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.save),
+                  label: const Text('Simpan Nomor WA'),
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+            const Text(
+              'Harga Produk',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () {
-                  final v = _wa.text.trim();
-                  if (v.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('Nomor WA tidak boleh kosong.')));
-                    return;
-                  }
-                  widget.onWaChanged(v);
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content: Text('Nomor WA disimpan di HP ini.')));
-                },
-                icon: const Icon(Icons.save),
-                label: const Text('Simpan Nomor WA'),
+            const Text(priceDisclaimer),
+            if (widget.isAdmin) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Harga bisa diubah pemilik di halaman detail produk (ikon pensil), tanpa rebuild. Saat ini ${widget.overrideCount} produk harganya diubah dari harga web.',
               ),
+              const SizedBox(height: 8),
+              const Text(
+                'Harga yang tampil ke semua pelanggan berasal dari Supabase — ubah lewat dashboard Supabase (login pemilik). Perubahan harga di aplikasi ini hanya berlaku di HP ini, dan tamu tidak bisa mengubah apa pun.',
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    widget.onResetAllPrices();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Semua harga dikembalikan ke harga web.'),
+                      ),
+                    );
+                    Navigator.pop(context);
+                  },
+                  icon: const Icon(Icons.restore),
+                  label: const Text('Reset Semua Harga ke Harga Web'),
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+            const Text(
+              'Tentang',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
-          ],
-          const SizedBox(height: 24),
-          const Text('Harga Produk',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          const Text(priceDisclaimer),
-          if (widget.isAdmin) ...[
-            const SizedBox(height: 8),
-            Text(
-                'Harga bisa diubah pemilik di halaman detail produk (ikon pensil), tanpa rebuild. Saat ini ${widget.overrideCount} produk harganya diubah dari harga web.'),
+            const Text(
+              'Anugrah Cahaya Putra Mandiri — Spesialis Depot Air Minum.\nAplikasi katalog offline: produk, jasa pemasangan, dan keranjang. Pesanan dikirim via WhatsApp.',
+            ),
             const SizedBox(height: 8),
             const Text(
-                'Harga yang tampil ke semua pelanggan berasal dari Supabase — ubah lewat dashboard Supabase (login pemilik). Perubahan harga di aplikasi ini hanya berlaku di HP ini, dan tamu tidak bisa mengubah apa pun.'),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  widget.onResetAllPrices();
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content:
-                          Text('Semua harga dikembalikan ke harga web.')));
-                  Navigator.pop(context);
-                },
-                icon: const Icon(Icons.restore),
-                label: const Text('Reset Semua Harga ke Harga Web'),
-              ),
+              priceDisclaimer,
+              style: TextStyle(color: Colors.grey, fontSize: 12),
             ),
-          ],
-          const SizedBox(height: 24),
-          const Text('Tentang',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const Text(
-              'Anugrah Cahaya Putra Mandiri — Spesialis Depot Air Minum.\nAplikasi katalog offline: produk, jasa pemasangan, dan keranjang. Pesanan dikirim via WhatsApp.'),
-          const SizedBox(height: 8),
-          const Text(priceDisclaimer,
-              style: TextStyle(color: Colors.grey, fontSize: 12)),
-          const SizedBox(height: 24),
-          const Text('Mode Admin',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          if (widget.isAdmin) ...[
-            const Card(
-              color: Color(0xFFE3F2FD),
-              child: ListTile(
-                leading: Icon(Icons.admin_panel_settings,
-                    color: Color(0xFF0E6BA8)),
-                title: Text('Mode Admin aktif'),
-                subtitle: Text(
-                    'Anda bisa mengubah harga, gambar produk, dan nomor WA. Mode ini berakhir saat aplikasi ditutup.'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  widget.onExitAdmin();
-                  Navigator.pop(context);
-                },
-                icon: const Icon(Icons.logout),
-                label: const Text('Keluar dari Mode Admin'),
-              ),
-            ),
-          ] else ...[
+            const SizedBox(height: 24),
             const Text(
-                'Anda sedang dalam Mode Tamu. Masuk sebagai Admin untuk mengubah harga, gambar produk, dan nomor WA.'),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: widget.onEnterAdmin,
-                icon: const Icon(Icons.lock),
-                label: const Text('Masuk sebagai Admin'),
-              ),
+              'Mode Admin',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
+            const SizedBox(height: 8),
+            if (widget.isAdmin) ...[
+              const Card(
+                color: Color(0xFFE3F2FD),
+                child: ListTile(
+                  leading: Icon(
+                    Icons.admin_panel_settings,
+                    color: Color(0xFF0E6BA8),
+                  ),
+                  title: Text('Mode Admin aktif'),
+                  subtitle: Text(
+                    'Anda bisa mengubah harga, gambar produk, dan nomor WA. Mode ini berakhir saat aplikasi ditutup.',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    widget.onExitAdmin();
+                    Navigator.pop(context);
+                  },
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Keluar dari Mode Admin'),
+                ),
+              ),
+            ] else ...[
+              const Text(
+                'Anda sedang dalam Mode Tamu. Masuk sebagai Admin untuk mengubah harga, gambar produk, dan nomor WA.',
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: widget.onEnterAdmin,
+                  icon: const Icon(Icons.lock),
+                  label: const Text('Masuk sebagai Admin'),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

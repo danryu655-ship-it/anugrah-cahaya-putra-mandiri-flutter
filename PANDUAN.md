@@ -141,11 +141,14 @@ aktifkan Supabase (bagian 7).
 ### Ubah gambar produk
 
 1. Buka detail produk (Mode Admin), ketuk **Ubah Gambar**.
-2. Pilih salah satu gambar kategori, atau tempel URL gambar
+2. **Pilih Foto dari Galeri HP** — pilih foto produk dari galeri; foto
+   disalin ke HP ini saja (tidak diunggah ke mana pun) dan langsung tampil
+   di halaman detail dan daftar katalog.
+3. Atau pilih salah satu gambar kategori, atau tempel URL gambar
    (`https://...`), lalu ketuk **Pakai URL Ini**.
-3. **Hapus Perubahan Gambar** mengembalikan gambar bawaan.
-4. Foto produk asli lebih baik daripada gambar ilustrasi — kalau sudah ada
-   foto asli, tempel URL-nya di sini.
+4. **Hapus Perubahan Gambar** mengembalikan gambar bawaan.
+5. Foto produk asli lebih baik daripada gambar ilustrasi — kalau sudah ada
+   foto asli di galeri, pakai tombol galeri di atas.
 
 ### Ubah nomor WhatsApp toko
 

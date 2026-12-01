@@ -29,8 +29,9 @@ void main() {
     expect(verifyPin('1234', hash: hash), isFalse);
   });
 
-  testWidgets('layar awal: logo + Login Admin + Tamu, sesuai mockup',
-      (tester) async {
+  testWidgets('layar awal: logo + Login Admin + Tamu, sesuai mockup', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const AnugrahCahayaApp());
     await tester.pumpAndSettle();
@@ -41,14 +42,14 @@ void main() {
     expect(find.text('Masuk sebagai Tamu'), findsOneWidget);
     expect(find.text('atau'), findsOneWidget);
     expect(
-        find.textContaining('Tamu hanya bisa melihat katalog dan memesan'),
-        findsOneWidget);
+      find.textContaining('Tamu hanya bisa melihat katalog dan memesan'),
+      findsOneWidget,
+    );
     // Katalog belum terlihat sebelum masuk.
     expect(find.text('Karbon Filter'), findsNothing);
   });
 
-  testWidgets('PIN salah: pesan tampil, tetap di layar login',
-      (tester) async {
+  testWidgets('PIN salah: pesan tampil, tetap di layar login', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const AnugrahCahayaApp());
     await tester.pumpAndSettle();
@@ -60,8 +61,9 @@ void main() {
     expect(find.text('Karbon Filter'), findsNothing);
   });
 
-  testWidgets('mode Tamu: detail produk tanpa tombol edit apa pun',
-      (tester) async {
+  testWidgets('mode Tamu: detail produk tanpa tombol edit apa pun', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const AnugrahCahayaApp());
     await tester.pumpAndSettle();
@@ -77,35 +79,40 @@ void main() {
     expect(find.text('Ubah Gambar'), findsNothing);
     expect(find.text('Reset ke Harga Web'), findsNothing);
     expect(find.byIcon(Icons.edit), findsNothing);
-    // Tamu tetap bisa memesan. Tombol WA ada di bawah lipatan halaman
-    // detail (di bawah gambar + catatan display), jadi scroll dulu.
-    expect(find.text('Tambah ke Keranjang'), findsOneWidget);
+    // Tamu tetap bisa memesan. Tombol pesan ada di bawah lipatan halaman
+    // detail (di bawah gambar + deskripsi lengkap), jadi scroll dulu.
     await tester.scrollUntilVisible(
-      find.text('Pesan via WhatsApp'),
+      find.text('Tambah ke Keranjang'),
       300,
     );
+    await tester.pumpAndSettle();
+    expect(find.text('Tambah ke Keranjang'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Pesan via WhatsApp'), 300);
     await tester.pumpAndSettle();
     expect(find.text('Pesan via WhatsApp'), findsOneWidget);
   });
 
-  testWidgets('mode Admin: tombol edit terlihat di detail produk',
-      (tester) async {
+  testWidgets('mode Admin: tombol edit terlihat di detail produk', (
+    tester,
+  ) async {
     // Menguji wiring isAdmin=true langsung pada halaman detail (tanpa PIN,
     // karena PIN asli tidak boleh tertulis di repo/test).
     final p = products.firstWhere((e) => e.id == 'karbon-filter');
-    await tester.pumpWidget(MaterialApp(
-      home: ProductDetailPage(
-        product: p,
-        price: 65000,
-        isOverridden: false,
-        isAdmin: true,
-        waNumber: '6281234567890',
-        onAddToCart: () {},
-        onSetPrice: (_) {},
-        onResetPrice: () {},
-        onSetImage: (_) {},
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProductDetailPage(
+          product: p,
+          price: 65000,
+          isOverridden: false,
+          isAdmin: true,
+          waNumber: '6281234567890',
+          onAddToCart: () {},
+          onSetPrice: (_) {},
+          onResetPrice: () {},
+          onSetImage: (_) {},
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     expect(find.text('Edit Harga'), findsOneWidget);
     expect(find.text('Ubah Gambar'), findsOneWidget);
@@ -113,8 +120,63 @@ void main() {
     expect(find.byIcon(Icons.edit), findsNWidgets(2));
   });
 
-  testWidgets('mode Tamu: Pengaturan tanpa ubah WA / reset harga',
-      (tester) async {
+  testWidgets('mode Admin: dialog Ubah Gambar ada tombol galeri HP', (
+    tester,
+  ) async {
+    final p = products.firstWhere((e) => e.id == 'karbon-filter');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProductDetailPage(
+          product: p,
+          price: 65000,
+          isOverridden: false,
+          isAdmin: true,
+          waNumber: '6281234567890',
+          onAddToCart: () {},
+          onSetPrice: (_) {},
+          onResetPrice: () {},
+          onSetImage: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ubah Gambar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah Gambar'), findsWidgets);
+    expect(find.text('Pilih Foto dari Galeri HP'), findsOneWidget);
+    expect(find.text('Pilih gambar kategori:'), findsOneWidget);
+    expect(find.text('Pakai URL Ini'), findsOneWidget);
+  });
+
+  testWidgets('override file galeri yang hilang jatuh ke gambar bawaan', (
+    tester,
+  ) async {
+    final p = products.firstWhere((e) => e.id == 'karbon-filter');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProductDetailPage(
+          product: p,
+          price: 65000,
+          isOverridden: false,
+          isAdmin: true,
+          // File tidak ada di HP ini: halaman tetap tampil, gambar bawaan.
+          imageOverride: 'file:/tidak-ada.jpg',
+          waNumber: '6281234567890',
+          onAddToCart: () {},
+          onSetPrice: (_) {},
+          onResetPrice: () {},
+          onSetImage: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Karbon Filter'), findsWidgets);
+    expect(find.text('Ubah Gambar'), findsOneWidget);
+  });
+
+  testWidgets('mode Tamu: Pengaturan tanpa ubah WA / reset harga', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const AnugrahCahayaApp());
     await tester.pumpAndSettle();

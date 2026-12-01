@@ -27,7 +27,8 @@ class Product {
   final String description;
   final List<String> specs;
   final String warranty;
-  final String? imageUrl; // URL foto produk dari Supabase (null = pakai gambar produk)
+  final String?
+  imageUrl; // URL foto produk dari Supabase (null = pakai gambar produk)
   // Gambar ilustrasi tiap produk (aset lokal, sesuai nama produk).
   // Urutan tampil: override admin > imageUrl Supabase > imageAsset ini >
   // gambar kategori > ikon. File: assets/products/<id>.png
@@ -73,8 +74,7 @@ const String serviceImage = 'assets/category_jasa.png';
 // JANGAN isi dengan URL/key proyek sekolah (school_progress) — data toko
 // harus tinggal di proyeknya sendiri.
 const String supabaseUrl = 'https://ipktwifbornanhrntvlb.supabase.co';
-const String supabaseAnonKey =
-    'sb_publishable_yQKdmQJ5HRM6o0mcP6ravQ_5ShHBcUm';
+const String supabaseAnonKey = 'sb_publishable_yQKdmQJ5HRM6o0mcP6ravQ_5ShHBcUm';
 
 const String priceDisclaimer =
     'Harga dapat berubah sewaktu-waktu — konfirmasi via WhatsApp sebelum memesan.';
@@ -90,8 +90,7 @@ const List<Product> products = [
     category: 'Paket Depot',
     price: null,
     badge: 'PAKET USAHA',
-    description:
-        'Lengkap dengan etalase aluminium (2 isi + 1 cuci), 2 tabung stainless...',
+    description: 'Lengkap dengan etalase aluminium (2 isi + 1 cuci), 2 tabung stainless steel, galon, dan instalasi lengkap — siap memulai usaha depot air minum isi ulang.',
   ),
   Product(
     id: 'paket-ro',
@@ -99,8 +98,7 @@ const List<Product> products = [
     category: 'Paket Depot',
     price: null,
     badge: 'BEST SELLER',
-    description:
-        'Kapasitas tinggi dengan teknologi penyaringan membran RO 400 GPD...',
+    description: 'Kapasitas tinggi dengan teknologi penyaringan membran RO 400 GPD untuk air minum isi ulang yang jernih dan berkualitas.',
     specs: [
       '1 Lemari Etalase Aluminium',
       '1 Mesin RO 400 GPD',
@@ -124,8 +122,7 @@ const List<Product> products = [
     name: 'Mesin RO 1000 GPD',
     category: 'Mesin RO',
     price: null,
-    description:
-        'Sangat handal untuk kebutuhan komersial depot air minum skala menengah.',
+    description: 'Sangat handal untuk kebutuhan komersial depot air minum skala menengah.',
   ),
   // ---- Sparepart ----
   Product(
@@ -236,12 +233,7 @@ const List<Product> products = [
     category: 'Sparepart',
     price: 60000,
   ),
-  Product(
-    id: 'tissue',
-    name: 'Tissue',
-    category: 'Sparepart',
-    price: 650000,
-  ),
+  Product(id: 'tissue', name: 'Tissue', category: 'Sparepart', price: 650000),
   // ---- Pasir & Media (Harga per sak) ----
   Product(
     id: 'pasir-aktif',
@@ -281,16 +273,20 @@ const List<Product> products = [
 ];
 
 class ServiceItem {
-  const ServiceItem({required this.id, required this.name, required this.description});
+  const ServiceItem({
+    required this.id,
+    required this.name,
+    required this.description,
+  });
   final String id;
   final String name;
   final String description;
 
   factory ServiceItem.fromJson(Map<String, dynamic> j) => ServiceItem(
-        id: j['id'] as String? ?? '',
-        name: j['name'] as String? ?? '',
-        description: j['description'] as String? ?? '',
-      );
+    id: j['id'] as String? ?? '',
+    name: j['name'] as String? ?? '',
+    description: j['description'] as String? ?? '',
+  );
 }
 
 const String serviceNote =
@@ -305,7 +301,8 @@ const List<ServiceItem> services = [
   ServiceItem(
     id: 'jasa-paket-ro',
     name: 'Pemasangan Paket Depot Air RO',
-    description: 'Pemasangan paket depot air RO lengkap dengan etalase dan toren.',
+    description:
+        'Pemasangan paket depot air RO lengkap dengan etalase dan toren.',
   ),
   ServiceItem(
     id: 'jasa-mesin-ro',
@@ -325,7 +322,8 @@ const List<ServiceItem> services = [
   ServiceItem(
     id: 'jasa-uv-pompa',
     name: 'Pemasangan / Ganti Lampu UV & Pompa',
-    description: 'Pemasangan atau penggantian lampu UV sterilizer dan mesin pompa.',
+    description:
+        'Pemasangan atau penggantian lampu UV sterilizer dan mesin pompa.',
   ),
 ];
 
