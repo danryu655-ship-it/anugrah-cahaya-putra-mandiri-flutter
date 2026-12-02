@@ -250,3 +250,11 @@ jalan penuh dengan data lokal.
 
 **Versi panduan ini:** ACPM v1.0.0+9 (2 Des 2026).
 Repo: https://github.com/danryu655-ship-it/anugrah-cahaya-putra-mandiri-flutter
+
+**Penting — update tanpa uninstall (mulai v1.0.0+9 rebuild 2 Des):** APK
+kini ditandatangani kunci release tetap (`android/acpm-release.keystore`,
+berlaku s.d. 2054), jadi update berikutnya bisa langsung menimpa versi
+lama tanpa uninstall. **Sekali ini saja:** HP yang masih memakai ACPM
+versi lama (ditandatangani debug key yang sudah hilang) wajib uninstall
+dulu, baru instal v1.0.0+9 ini. Setelah instal ulang: login admin + login
+pemilik dilakukan lagi; katalog, harga, dan foto dari web kembali sendiri.
