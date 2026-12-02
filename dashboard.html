@@ -152,6 +152,8 @@ a{color:inherit;text-decoration:none}
 .pay{font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;background:var(--green-l);color:var(--green)}
 .pay.unpaid{background:var(--red-l);color:var(--red)}
 .empty-note{font-size:12.5px;color:var(--muted);text-align:center;padding:16px 6px;font-weight:600;display:none}
+.empty-state{text-align:center;color:var(--muted);font-weight:600;font-size:13.5px;padding:26px 16px;line-height:1.6}
+.empty-state .big{font-size:30px;display:block;margin-bottom:8px}
 
 /* Stock */
 .stock-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px dashed var(--line)}
@@ -364,7 +366,7 @@ body.locked label.needs-auth{opacity:.45}
     <nav class="nav" id="sideNav">
       <div class="nav-label">Menu Utama</div>
       <a href="#" class="active"><span class="ico">▦</span> Ringkasan</a>
-      <a href="#pipeline"><span class="ico">🧾</span> Pesanan <span class="badge" id="navBadge">12</span></a>
+      <a href="#pipeline"><span class="ico">🧾</span> Pesanan</a>
       <a href="#stok"><span class="ico">🫗</span> Stok Galon</a>
       <a href="#antar"><span class="ico">🛵</span> Pengantaran</a>
       <a href="#terbaru"><span class="ico">👥</span> Pelanggan</a>
@@ -396,8 +398,7 @@ body.locked label.needs-auth{opacity:.45}
         <div class="sub">Rabu, 2 Desember 2026 · Depot buka 07.00–21.00 WIB · Panel admin untuk mengedit katalog &amp; info depot</div>
       </div>
       <div class="top-actions">
-        <label class="search">🔍 <input id="searchInput" type="search" placeholder="Cari pesanan / pelanggan…"></label>
-        <button class="icon-btn" onclick="toast('3 notifikasi baru: 2 pesanan WA, 1 stok menipis')" aria-label="Notifikasi">🔔<span class="dot"></span></button>
+        <button class="icon-btn" onclick="toast('Belum ada notifikasi baru')" aria-label="Notifikasi">🔔</button>
         <button class="btn-primary" onclick="toast('Form pesanan baru — hubungkan ke data ACPM saat integrasi')">＋ Pesanan Baru</button>
       </div>
     </div>
@@ -417,7 +418,7 @@ body.locked label.needs-auth{opacity:.45}
           <button class="btn-ghost" id="connTest" style="display:none" onclick="runDiag()">🔍 Tes Koneksi</button>
         </div>
         <p class="conn-diag mono" id="connDiag"></p>
-        <p class="auth-note">Katalog di dashboard ini adalah data asli dari Supabase — database yang sama dengan APK pelanggan. Setiap perubahan harga &amp; foto yang tersimpan di sini tampil di APK saat pelanggan membukanya kembali. Bagian Pesanan, Stok, dan Pengantaran di halaman ini masih tampilan contoh operasional.</p>
+        <p class="auth-note">Katalog di dashboard ini adalah data asli dari Supabase — database yang sama dengan APK pelanggan. Setiap perubahan harga &amp; foto yang tersimpan di sini tampil di APK saat pelanggan membukanya kembali. Bagian Pesanan, Stok Galon, Pengantaran, dan Pelanggan di halaman ini masih kosong karena belum digunakan.</p>
       </div>
       <div class="auth-box">
         <form id="loginForm" onsubmit="event.preventDefault();">
@@ -443,132 +444,46 @@ body.locked label.needs-auth{opacity:.45}
     <!-- KPI -->
     <section class="kpis">
       <div class="kpi">
-        <div class="kpi-top"><div class="kpi-ico" style="background:var(--teal-l)">🧾</div><span class="delta up">▲ 13,2%</span></div>
-        <div class="lbl">Pesanan Hari Ini</div><div class="val">86 <small>pesanan</small></div>
-        <div class="foot">Kemarin 76 pesanan di jam yang sama</div>
+        <div class="kpi-top"><div class="kpi-ico" style="background:var(--teal-l)">🧾</div></div>
+        <div class="lbl">Pesanan Hari Ini</div><div class="val">0 <small>pesanan</small></div>
+        <div class="foot">Belum ada pesanan masuk</div>
       </div>
       <div class="kpi">
-        <div class="kpi-top"><div class="kpi-ico" style="background:var(--blue-l)">🫗</div><span class="delta up">▲ 8,2%</span></div>
-        <div class="lbl">Galon Terkirim</div><div class="val">142 <small>/ 200 target</small></div>
-        <div class="foot">58 galon lagi untuk capai target harian</div>
+        <div class="kpi-top"><div class="kpi-ico" style="background:var(--blue-l)">🫗</div></div>
+        <div class="lbl">Galon Terkirim</div><div class="val">0 <small>galon</small></div>
+        <div class="foot">Belum ada pengantaran</div>
       </div>
       <div class="kpi">
-        <div class="kpi-top"><div class="kpi-ico" style="background:var(--green-l)">💰</div><span class="delta up">▲ 15,1%</span></div>
-        <div class="lbl">Pendapatan Hari Ini</div><div class="val">Rp 1.284.000</div>
-        <div class="foot">Tunai Rp 842rb · QRIS Rp 442rb</div>
+        <div class="kpi-top"><div class="kpi-ico" style="background:var(--green-l)">💰</div></div>
+        <div class="lbl">Pendapatan Hari Ini</div><div class="val">Rp 0</div>
+        <div class="foot">Belum ada data</div>
       </div>
       <div class="kpi">
-        <div class="kpi-top"><div class="kpi-ico" style="background:var(--amber-l)">👥</div><span class="delta down">▼ 3 kosong</span></div>
-        <div class="lbl">Galon di Pelanggan</div><div class="val">318 <small>galon</small></div>
-        <div class="foot">214 pelanggan langganan aktif</div>
+        <div class="kpi-top"><div class="kpi-ico" style="background:var(--amber-l)">👥</div></div>
+        <div class="lbl">Galon di Pelanggan</div><div class="val">0 <small>galon</small></div>
+        <div class="foot">Belum ada data pelanggan</div>
       </div>
     </section>
 
-    <!-- CHART + GAUGE -->
+    <!-- PENJUALAN + TARGET -->
     <section class="row2">
       <div class="card">
-        <div class="card-head">
-          <div><h2>Penjualan Galon</h2><div class="hint" id="chartHint">7 hari terakhir · total 812 galon</div></div>
-          <div class="right"><div class="seg" role="tablist">
-            <button class="on" onclick="setChart('minggu',this)">7 Hari</button>
-            <button onclick="setChart('bulan',this)">4 Minggu</button>
-          </div></div>
-        </div>
-        <div class="chart-wrap" id="chart"></div>
-        <div class="chart-note" id="chartNote"></div>
+        <div class="card-head"><h2>Penjualan Galon</h2></div>
+        <div class="empty-state"><span class="big">📊</span>Belum ada data penjualan — bagian pesanan belum digunakan.</div>
       </div>
 
       <div class="card">
-        <div class="card-head"><h2>Target Harian</h2><div class="right"><span class="tag ok">Di jalur ✓</span></div></div>
-        <div class="gauge-wrap">
-          <div class="gauge">
-            <svg width="172" height="172" viewBox="0 0 172 172">
-              <circle cx="86" cy="86" r="74" fill="none" stroke="var(--surface3)" stroke-width="15"/>
-              <circle cx="86" cy="86" r="74" fill="none" stroke="var(--teal)" stroke-width="15" stroke-linecap="round" stroke-dasharray="465" stroke-dashoffset="135"/>
-            </svg>
-            <div class="gauge-center"><b>71%</b><span>142 dari 200 galon</span></div>
-          </div>
-          <div class="gauge-stats">
-            <div class="gstat"><b>14</b><span>Pesanan antre antar</span></div>
-            <div class="gstat"><b>±3 jam</b><span>Estimasi target tercapai</span></div>
-            <div class="gstat"><b>Rp 9.000</b><span>Rata-rata / galon</span></div>
-            <div class="gstat"><b>4,9 ★</b><span>Rating pelanggan</span></div>
-          </div>
-        </div>
+        <div class="card-head"><h2>Target Harian</h2></div>
+        <div class="empty-state"><span class="big">🎯</span>Belum ada data — target harian tampil setelah ada pesanan.</div>
       </div>
     </section>
 
     <!-- PIPELINE -->
     <div class="pipeline-head" id="pipeline">
-      <div><h2>Pipeline Pesanan</h2><p>Geser pesanan maju tahap demi tahap — dari masuk sampai terkirim.</p></div>
-      <div style="margin-left:auto;display:flex;gap:8px">
-        <button class="btn-ghost" onclick="toast('Daftar pesanan diekspor (contoh tampilan)')">⬇ Ekspor</button>
-        <button class="btn-ghost" onclick="toast('Filter: tampilkan pesanan WhatsApp saja')" id="waFilterBtn">💬 Khusus WA</button>
-      </div>
+      <div><h2>Pipeline Pesanan</h2><p>Pesanan yang masuk akan tampil di sini tahap demi tahap — dari masuk sampai terkirim.</p></div>
     </div>
-    <section class="pipeline" id="pipelineBoard">
-      <div class="pipe-col" data-col="0">
-        <div class="pipe-col-head"><span class="pipe-dot" style="background:var(--amber)"></span><b>Baru Masuk</b><span class="pipe-count" data-count>3</span></div>
-        <div class="orders">
-          <article class="order" data-name="bu ratna warung kopi berkah">
-            <div class="order-top"><b>Bu Ratna</b><span class="src wa">WhatsApp</span><span class="order-id mono">#A-1042</span></div>
-            <p>3× galon isi ulang 19L — Warung Kopi Berkah, Jl. Kenanga No. 8</p>
-            <div class="order-meta"><span>12.48</span><span>📍 1,2 km</span><span>🫗 3 galon</span></div>
-            <div class="order-foot"><b>Rp 27.000</b><span class="pay unpaid">Belum bayar</span><button class="move" onclick="moveOrder(this)">Proses →</button></div>
-          </article>
-          <article class="order" data-name="pak dedi kos melati">
-            <div class="order-top"><b>Pak Dedi</b><span class="src langganan">Langganan</span><span class="order-id mono">#A-1043</span></div>
-            <p>5× galon isi ulang 19L — Kos Melati, Jl. Flamboyan Blok C</p>
-            <div class="order-meta"><span>12.55</span><span>📍 2,0 km</span><span>🫗 5 galon</span></div>
-            <div class="order-foot"><b>Rp 45.000</b><span class="pay">Lunas · QRIS</span><button class="move" onclick="moveOrder(this)">Proses →</button></div>
-          </article>
-          <article class="order" data-name="sari laundry express">
-            <div class="order-top"><b>Sari Laundry</b><span class="src wa">WhatsApp</span><span class="order-id mono">#A-1044</span></div>
-            <p>2× galon isi ulang 19L + 1× air RO jerigen — Jl. Mawar No. 21</p>
-            <div class="order-meta"><span>13.02</span><span>📍 0,8 km</span><span>🫗 2 galon</span></div>
-            <div class="order-foot"><b>Rp 24.000</b><span class="pay unpaid">Belum bayar</span><button class="move" onclick="moveOrder(this)">Proses →</button></div>
-          </article>
-          <div class="empty-note">Tidak ada pesanan baru 🎉</div>
-        </div>
-      </div>
-
-      <div class="pipe-col" data-col="1">
-        <div class="pipe-col-head"><span class="pipe-dot" style="background:var(--blue)"></span><b>Sedang Diproses</b><span class="pipe-count" data-count>2</span></div>
-        <div class="orders">
-          <article class="order" data-name="kantor cahaya abadi">
-            <div class="order-top"><b>Kantor Cahaya Abadi</b><span class="src toko">Datang Langsung</span><span class="order-id mono">#A-1039</span></div>
-            <p>10× galon isi ulang 19L — ambil sendiri di depot, minta segel baru</p>
-            <div class="order-meta"><span>12.10</span><span>Ambil sendiri di depot</span><span>🫗 10 galon</span></div>
-            <div class="order-foot"><b>Rp 90.000</b><span class="pay">Lunas · Tunai</span><button class="move" onclick="moveOrder(this)">Antar →</button></div>
-          </article>
-          <article class="order" data-name="bu tini rumah makan sederhana">
-            <div class="order-top"><b>Bu Tini</b><span class="src wa">WhatsApp</span><span class="order-id mono">#A-1040</span></div>
-            <p>4× galon isi ulang 19L — RM Sederhana, Jl. Anggrek No. 3</p>
-            <div class="order-meta"><span>12.22</span><span>📍 1,6 km</span><span>🫗 4 galon</span></div>
-            <div class="order-foot"><b>Rp 36.000</b><span class="pay">Lunas · QRIS</span><button class="move" onclick="moveOrder(this)">Antar →</button></div>
-          </article>
-          <div class="empty-note">Belum ada yang diproses</div>
-        </div>
-      </div>
-
-      <div class="pipe-col" data-col="2">
-        <div class="pipe-col-head"><span class="pipe-dot" style="background:var(--green)"></span><b>Dalam Pengantaran</b><span class="pipe-count" data-count>2</span></div>
-        <div class="orders">
-          <article class="order" data-name="pak agus bengkel maju motor">
-            <div class="order-top"><b>Pak Agus</b><span class="src langganan">Langganan</span><span class="order-id mono">#A-1036</span></div>
-            <p>6× galon isi ulang 19L — Bengkel Maju Motor · Kurir: Budi</p>
-            <div class="order-meta"><span>Berangkat 12.30</span><span>📍 ETA 13.25</span><span>🫗 6 galon</span></div>
-            <div class="order-foot"><b>Rp 54.000</b><span class="pay">Lunas · Tunai</span><button class="move done" onclick="moveOrder(this)">Selesai ✓</button></div>
-          </article>
-          <article class="order" data-name="klinik sehat sentosa">
-            <div class="order-top"><b>Klinik Sehat Sentosa</b><span class="src wa">WhatsApp</span><span class="order-id mono">#A-1037</span></div>
-            <p>8× galon isi ulang 19L — Jl. Cendana No. 15 · Kurir: Jaka</p>
-            <div class="order-meta"><span>Berangkat 12.40</span><span>📍 ETA 13.40</span><span>🫗 8 galon</span></div>
-            <div class="order-foot"><b>Rp 72.000</b><span class="pay unpaid">Bayar di tempat</span><button class="move done" onclick="moveOrder(this)">Selesai ✓</button></div>
-          </article>
-          <div class="empty-note">Tidak ada pengantaran aktif</div>
-        </div>
-      </div>
+    <section class="card">
+      <div class="empty-state"><span class="big">🧾</span>Belum ada pesanan — bagian pesanan belum digunakan.</div>
     </section>
 
     <!-- ============ KELOLA PRODUK (EDIT) ============ -->
@@ -691,78 +606,22 @@ body.locked label.needs-auth{opacity:.45}
     <!-- BOTTOM ROW -->
     <section class="row3">
       <div class="card" id="stok">
-        <div class="card-head"><h2>Stok Galon &amp; Inventaris</h2><span class="right"><span class="tag warn">2 perlu perhatian</span></span></div>
-        <div class="stock-row">
-          <div class="stock-ico" style="background:var(--teal-l)">🫗</div>
-          <div><b>Galon penuh siap antar</b><span>Kapasitas gudang 120</span></div>
-          <div class="stock-num"><b>64</b><div class="stock-bar"><i style="width:53%"></i></div></div>
-        </div>
-        <div class="stock-row">
-          <div class="stock-ico" style="background:var(--surface3)">⚪</div>
-          <div><b>Galon kosong di depot</b><span>Menunggu dicuci &amp; diisi</span></div>
-          <div class="stock-num"><b>37</b><div class="stock-bar"><i style="width:31%"></i></div></div>
-        </div>
-        <div class="stock-row">
-          <div class="stock-ico" style="background:var(--blue-l)">🏠</div>
-          <div><b>Galon beredar di pelanggan</b><span>Dari total 428 galon milik depot</span></div>
-          <div class="stock-num"><b>318</b><div class="stock-bar"><i style="width:71%"></i></div></div>
-        </div>
-        <div class="stock-row">
-          <div class="stock-ico" style="background:var(--red-l)">🔧</div>
-          <div><b>Galon rusak / bocor</b><span>Perlu diganti bulan ini</span></div>
-          <div class="stock-num"><b>9</b> <span class="tag bad">Segera ganti</span><div class="stock-bar"><i class="low" style="width:12%"></i></div></div>
-        </div>
-        <div class="stock-row">
-          <div class="stock-ico" style="background:var(--amber-l)">🧢</div>
-          <div><b>Tutup &amp; segel galon</b><span>Sisa untuk ±6 hari produksi</span></div>
-          <div class="stock-num"><b>480</b> <span class="tag warn">Pesan ulang</span><div class="stock-bar"><i class="mid" style="width:28%"></i></div></div>
-        </div>
-        <div class="stock-row">
-          <div class="stock-ico" style="background:var(--green-l)">🧴</div>
-          <div><b>Tisu galon &amp; tisu segel</b><span>Stok aman 2 minggu</span></div>
-          <div class="stock-num"><b>1.150</b> <span class="tag ok">Aman</span><div class="stock-bar"><i style="width:78%"></i></div></div>
-        </div>
-        <div class="alert"><span style="font-size:18px">⚠️</span><div><b>Stok galon penuh di bawah ambang sore</b><p>Biasanya pesanan memuncak 15.00–19.00. Isi ulang 37 galon kosong sekarang agar tidak kehabisan saat jam ramai.</p></div></div>
+        <div class="card-head"><h2>Stok Galon &amp; Inventaris</h2></div>
+        <div class="empty-state"><span class="big">🫗</span>Belum ada data stok — bagian stok galon belum digunakan.</div>
       </div>
 
       <div class="card" id="antar">
-        <div class="card-head"><h2>Kurir &amp; Pengantaran</h2><div class="hint">2 kurir aktif hari ini</div></div>
-        <div class="driver">
-          <div class="avatar" style="background:var(--teal-l);color:var(--teal-d)">BD</div>
-          <div><b>Budi Santoso</b><p>Rute Kenanga – Anggrek<br>Berangkat 12.30 · motor B 4521 ACP</p></div>
-          <div class="st"><span class="status antar">Di jalan</span><div class="progress"><i style="width:60%"></i></div><p style="margin-top:5px">3 dari 5 titik</p></div>
-        </div>
-        <div class="driver">
-          <div class="avatar" style="background:var(--blue-l);color:var(--blue)">JK</div>
-          <div><b>Jaka Pratama</b><p>Rute Cendana – Flamboyan<br>Berangkat 12.40 · motor B 6117 ACP</p></div>
-          <div class="st"><span class="status antar">Di jalan</span><div class="progress"><i style="width:35%"></i></div><p style="margin-top:5px">2 dari 6 titik</p></div>
-        </div>
-        <div class="driver">
-          <div class="avatar" style="background:var(--green-l);color:var(--green)">✓</div>
-          <div><b>Rute Pagi — Selesai</b><p>14 titik · 52 galon terkirim<br>Selesai 11.45 · tanpa kendala</p></div>
-          <div class="st"><span class="status selesai">Selesai</span><div class="progress"><i style="width:100%"></i></div><p style="margin-top:5px">14 dari 14 titik</p></div>
-        </div>
-        <div style="margin-top:14px;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:13px 14px">
-          <b style="font-size:13px">🗓️ Jadwal antar berikutnya — 14.00</b>
-          <p style="margin:4px 0 0;font-size:12.5px;color:var(--ink2);line-height:1.6;font-weight:500">Rute sore: 9 pesanan, 31 galon. Kurir cadangan (Rian) siaga mulai 15.00 untuk jam puncak.</p>
-        </div>
+        <div class="card-head"><h2>Kurir &amp; Pengantaran</h2></div>
+        <div class="empty-state"><span class="big">🛵</span>Belum ada pengantaran — bagian pengantaran belum digunakan.</div>
       </div>
 
       <div class="card" id="terbaru">
-        <div class="card-head"><h2>Pesanan Terakhir</h2><div class="right"><button class="btn-ghost" onclick="toast('Membuka semua pesanan (contoh tampilan)')">Lihat Semua</button></div></div>
-        <div class="recent" id="recentList">
-          <div class="rrow" data-name="bu ratna"><div class="avatar">BR</div><div><b>Bu Ratna</b><span>3 galon · 12.48 · WhatsApp</span></div><div class="amt"><b>Rp 27.000</b><br><span class="status baru">Baru</span></div></div>
-          <div class="rrow" data-name="pak dede dedi kos melati"><div class="avatar">PD</div><div><b>Pak Dedi — Kos Melati</b><span>5 galon · 12.55 · Langganan</span></div><div class="amt"><b>Rp 45.000</b><br><span class="status baru">Baru</span></div></div>
-          <div class="rrow" data-name="kantor cahaya abadi"><div class="avatar">CA</div><div><b>Kantor Cahaya Abadi</b><span>10 galon · 12.10 · Ambil sendiri</span></div><div class="amt"><b>Rp 90.000</b><br><span class="status proses">Diproses</span></div></div>
-          <div class="rrow" data-name="pak agus bengkel"><div class="avatar">PA</div><div><b>Pak Agus — Bengkel</b><span>6 galon · 11.58 · Kurir Budi</span></div><div class="amt"><b>Rp 54.000</b><br><span class="status antar">Diantar</span></div></div>
-          <div class="rrow" data-name="klinik sehat sentosa"><div class="avatar">KS</div><div><b>Klinik Sehat Sentosa</b><span>8 galon · 11.40 · Kurir Jaka</span></div><div class="amt"><b>Rp 72.000</b><br><span class="status antar">Diantar</span></div></div>
-          <div class="rrow" data-name="bu sari warung nasi"><div class="avatar">BS</div><div><b>Bu Sari — Warung Nasi</b><span>4 galon · 11.15 · WhatsApp</span></div><div class="amt"><b>Rp 36.000</b><br><span class="status selesai">Selesai</span></div></div>
-          <div class="rrow" data-name="masjid al ikhlas"><div class="avatar">MI</div><div><b>Masjid Al-Ikhlas</b><span>12 galon · 10.30 · Langganan Jumat</span></div><div class="amt"><b>Rp 108.000</b><br><span class="status selesai">Selesai</span></div></div>
-        </div>
+        <div class="card-head"><h2>Pelanggan</h2></div>
+        <div class="empty-state"><span class="big">👥</span>Belum ada data pelanggan — bagian pelanggan belum digunakan.</div>
       </div>
     </section>
 
-    <p class="foot-note">Dashboard Admin ACPM — bagian <b>Kelola Produk, Jasa, dan Import/Export</b> terhubung ke Supabase yang sama dengan APK pelanggan: perubahan harga &amp; foto yang tersimpan di sini tampil di APK saat dibuka kembali. Bagian Pesanan, Stok, Pengantaran, dan Info Kontak masih tampilan contoh operasional.</p>
+    <p class="foot-note">Dashboard Admin ACPM — bagian <b>Kelola Produk, Jasa, dan Import/Export</b> terhubung ke Supabase yang sama dengan APK pelanggan: perubahan harga &amp; foto yang tersimpan di sini tampil di APK saat dibuka kembali. Bagian Pesanan, Stok Galon, Pengantaran, dan Pelanggan masih kosong karena belum digunakan.</p>
   </main>
 </div>
 
@@ -910,82 +769,7 @@ function toast(msg,ms){
   toastTimer=setTimeout(function(){t.classList.remove('show')},ms||2600);
 }
 
-/* ---- Chart ---- */
-var chartData={
-  minggu:{labels:['Kam','Jum','Sab','Min','Sen','Sel','Rab'],values:[98,124,131,86,112,119,142],hint:'7 hari terakhir · total 812 galon',note:'<span>Hari terbaik: <b>Rabu — 142 galon</b></span><span>Rata-rata: <b>116 galon/hari</b></span><span>vs minggu lalu: <b style="color:var(--green)">▲ 9,4%</b></span>'},
-  bulan:{labels:['Minggu 1','Minggu 2','Minggu 3','Minggu 4'],values:[742,798,765,812],hint:'4 minggu terakhir · total 3.117 galon',note:'<span>Total bulan berjalan: <b>3.117 galon</b></span><span>Pendapatan kotor: <b>±Rp 28,1 jt</b></span><span>vs bulan lalu: <b style="color:var(--green)">▲ 6,8%</b></span>'}
-};
-function renderChart(key){
-  var d=chartData[key], max=Math.max.apply(null,d.values), wrap=document.getElementById('chart');
-  wrap.innerHTML='';
-  d.values.forEach(function(v,i){
-    var col=document.createElement('div'); col.className='bar-col';
-    var isToday = key==='minggu' && i===d.values.length-1;
-    col.innerHTML='<div class="bar '+(v===max?'fill':'')+(isToday?' today':'')+'" style="height:'+Math.round(v/max*78)+'%"><b>'+v+'</b></div><span>'+d.labels[i]+'</span>';
-    wrap.appendChild(col);
-  });
-  document.getElementById('chartHint').textContent=d.hint;
-  document.getElementById('chartNote').innerHTML=d.note;
-}
-function setChart(key,btn){
-  btn.parentElement.querySelectorAll('button').forEach(function(b){b.classList.remove('on')});
-  btn.classList.add('on'); renderChart(key);
-}
-renderChart('minggu');
 
-/* ---- Pipeline move ---- */
-var stageBtn=['Proses →','Antar →','Selesai ✓'];
-function updateCounts(){
-  var total=0;
-  document.querySelectorAll('.pipe-col').forEach(function(col){
-    var n=col.querySelectorAll('.order').length; total+=n;
-    col.querySelector('[data-count]').textContent=n;
-    col.querySelector('.empty-note').style.display = n===0 ? 'block':'none';
-  });
-  var badge=document.getElementById('navBadge'); if(badge) badge.textContent=total;
-}
-function moveOrder(btn){
-  var card=btn.closest('.order');
-  var col=btn.closest('.pipe-col');
-  var idx=parseInt(col.getAttribute('data-col'),10);
-  if(idx>=2){
-    card.style.opacity='.55';
-    btn.textContent='Terkirim ✓'; btn.disabled=true;
-    toast('Pesanan '+card.querySelector('.order-id').textContent+' selesai — galon terkirim 🎉');
-    setTimeout(function(){ card.remove(); updateCounts(); },900);
-    return;
-  }
-  var next=document.querySelector('.pipe-col[data-col="'+(idx+1)+'"] .orders');
-  var empty=next.querySelector('.empty-note');
-  next.insertBefore(card,empty);
-  btn.textContent=stageBtn[idx+1];
-  if(idx+1===2) btn.classList.add('done'); 
-  toast('Pesanan '+card.querySelector('.order-id').textContent+' pindah ke tahap berikutnya');
-  updateCounts();
-}
-updateCounts();
-
-/* ---- WA filter ---- */
-var waOnly=false;
-document.getElementById('waFilterBtn').addEventListener('click',function(){
-  waOnly=!waOnly;
-  this.style.background = waOnly ? 'var(--teal-l)' : '';
-  this.style.borderColor = waOnly ? 'var(--teal)' : '';
-  document.querySelectorAll('#pipelineBoard .order').forEach(function(o){
-    var isWa=o.querySelector('.src.wa');
-    o.style.display = (waOnly && !isWa) ? 'none':'';
-  });
-});
-
-/* ---- Search ---- */
-document.getElementById('searchInput').addEventListener('input',function(){
-  var q=this.value.trim().toLowerCase();
-  document.querySelectorAll('#pipelineBoard .order, #recentList .rrow').forEach(function(el){
-    var name=(el.getAttribute('data-name')||'');
-    el.style.display = (!q || name.indexOf(q)>-1) ? '' : 'none';
-  });
-  if(q) document.getElementById('pipeline').scrollIntoView({behavior:'smooth',block:'start'});
-});
 
 /* ---- Katalog Supabase (data asli — sama dengan APK) ---- */
 var SB_URL='https://ipktwifbornanhrntvlb.supabase.co';
