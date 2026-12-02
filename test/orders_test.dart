@@ -92,16 +92,16 @@ void main() {
     expect(normalizeWaPhone('6281234567890'), '6281234567890');
   });
 
-  test('navbar: tamu 3 item, admin 4 item (Pesanan terakhir)', () {
-    final guest = navItems(isAdmin: false, cartCount: 0);
+  test('navbar: tamu = Katalog/Jasa/Keranjang, admin = Katalog/Jasa/Pesanan', () {
+    final guest = navItems(isAdmin: false, cartCount: 2);
     expect(
       guest.map((e) => e.label as String).toList(),
-      ['Katalog', 'Jasa', 'Keranjang'],
+      ['Katalog', 'Jasa', 'Keranjang (2)'],
     );
     final admin = navItems(isAdmin: true, cartCount: 2);
     expect(
       admin.map((e) => e.label as String).toList(),
-      ['Katalog', 'Jasa', 'Keranjang (2)', 'Pesanan'],
+      ['Katalog', 'Jasa', 'Pesanan'],
     );
   });
 

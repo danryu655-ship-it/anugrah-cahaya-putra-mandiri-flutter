@@ -128,10 +128,14 @@ Tab **Keranjang** di bawah (ada angka jumlah isinya).
 
 ---
 
-## 5b. Pesanan tamu (Mode Admin — navbar jadi 4)
+## 5b. Pesanan tamu (Mode Admin — Keranjang diganti Pesanan)
 
-Di **Mode Admin**, navbar bawah bertambah satu: **Pesanan** (Katalog, Jasa,
-Keranjang, Pesanan).
+Navbar bawah selalu 3 tab, isinya beda per mode:
+
+- **Mode Tamu:** Katalog, Jasa, **Keranjang** (untuk memesan).
+- **Mode Admin:** Katalog, Jasa, **Pesanan** (Keranjang hilang — admin tidak
+  memesan, dia yang melayani pesanan). Isi keranjang tidak terhapus, hanya
+  tersembunyi; keluar dari Mode Admin, Keranjang muncul lagi.
 
 - Buka tab Pesanan, login sebagai pemilik Supabase bila diminta — pesanan
   hanya bisa dilihat setelah login, karena berisi nomor HP pelanggan.
@@ -293,7 +297,7 @@ jalan penuh dengan data lokal.
 | Kembalikan semua harga | Mode Admin → Pengaturan → Reset Semua Harga ke Harga Web |
 | Sinkron katalog dari web sekarang | Pengaturan → Sinkronisasi → Sinkronkan Sekarang |
 
-**Versi panduan ini:** ACPM v1.0.0+14 (3 Des 2026) — gambar produk/kategori/logo dikompres ke WebP (APK lebih kecil), pesanan tamu (nama + HP wajib) + tab Pesanan di Mode Admin, login pemilik + upload Storage lewat relay.
+**Versi panduan ini:** ACPM v1.0.0+15 (3 Des 2026) — navbar per mode (tamu: Keranjang, admin: Pesanan), sisanya sama dengan v+14.
 Repo: https://github.com/danryu655-ship-it/anugrah-cahaya-putra-mandiri-flutter
 
 **Penting — update tanpa uninstall (mulai v1.0.0+9 rebuild 2 Des):** APK

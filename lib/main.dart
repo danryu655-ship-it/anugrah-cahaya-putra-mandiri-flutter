@@ -43,8 +43,9 @@ IconData iconForCategory(String category) => switch (category) {
   _ => Icons.build,
 };
 
-/// Item navbar bawah: tamu 3 (Katalog/Jasa/Keranjang), admin 4
-/// (ditambah Pesanan).
+/// Item navbar bawah — selalu 3, isinya beda per mode:
+/// tamu: Katalog/Jasa/Keranjang (pesan); admin: Katalog/Jasa/Pesanan
+/// (admin tidak pesan, dia yang melayani pesanan).
 List<BottomNavigationBarItem> navItems({
   required bool isAdmin,
   required int cartCount,
@@ -52,15 +53,15 @@ List<BottomNavigationBarItem> navItems({
   return [
     const BottomNavigationBarItem(icon: Icon(Icons.store), label: 'Katalog'),
     const BottomNavigationBarItem(icon: Icon(Icons.build), label: 'Jasa'),
-    BottomNavigationBarItem(
-      icon: const Icon(Icons.shopping_cart),
-      label: cartCount > 0 ? 'Keranjang ($cartCount)' : 'Keranjang',
-    ),
-    // Tab Pesanan hanya muncul di Mode Admin (navbar jadi 4).
     if (isAdmin)
       const BottomNavigationBarItem(
         icon: Icon(Icons.receipt_long),
         label: 'Pesanan',
+      )
+    else
+      BottomNavigationBarItem(
+        icon: const Icon(Icons.shopping_cart),
+        label: cartCount > 0 ? 'Keranjang ($cartCount)' : 'Keranjang',
       ),
   ];
 }
@@ -535,7 +536,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   void _goToTab(int i) {
     setState(() => _tab = i);
-    if (i == 3) _loadOrders();
+    if (i == 2 && _isAdmin) _loadOrders();
   }
 
   // Admin: ganti gambar produk. [value] = path file galeri ('file:...'),
@@ -607,7 +608,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       // Baru login sebagai pemilik: muat ulang + rekonsiliasi supaya
       // harga/gambar dari web langsung berlaku di HP ini.
       _loadRemote();
-      if (_tab == 3) _loadOrders();
+      if (_tab == 2 && _isAdmin) _loadOrders();
       return null;
     } on OwnerAuthError catch (e) {
       return e.message;
@@ -792,10 +793,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _exitAdmin() {
-    setState(() {
-      _isAdmin = false;
-      if (_tab == 3) _tab = 0; // tab Pesanan hanya ada di Mode Admin.
-    });
+    setState(() => _isAdmin = false);
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Keluar dari Mode Admin.')));
   }
@@ -885,30 +883,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 waNumber: _waNumber,
                 onAddToCart: (id) => _addToCart('service', id),
               ),
-              2 => CartScreen(
-                cart: _cart,
-                nameOf: itemName,
-                priceOf: itemPrice,
-                waNumber: _waNumber,
-                customerName: _customerName,
-                customerPhone: _customerPhone,
-                onChangeQty: _changeQty,
-                onRemove: _removeItem,
-                onClear: _clearCart,
-                onOpenSettings: _openSettings,
-                onCheckout: _checkout,
-              ),
-              _ => OrdersScreen(
-                orders: _orders,
-                loading: _ordersLoading,
-                error: _ordersError,
-                hasOwnerSession: _ownerEmail != null,
-                savedOwnerEmail: _ownerEmail,
-                onRefresh: _loadOrders,
-                onMarkDone: _markOrderDone,
-                onDelete: _deleteOrder,
-                onOwnerSignIn: _signInOwner,
-              ),
+              // Tab ke-3 beda per mode: tamu = Keranjang, admin = Pesanan.
+              2 => _isAdmin
+                  ? OrdersScreen(
+                      orders: _orders,
+                      loading: _ordersLoading,
+                      error: _ordersError,
+                      hasOwnerSession: _ownerEmail != null,
+                      savedOwnerEmail: _ownerEmail,
+                      onRefresh: _loadOrders,
+                      onMarkDone: _markOrderDone,
+                      onDelete: _deleteOrder,
+                      onOwnerSignIn: _signInOwner,
+                    )
+                  : CartScreen(
+                      cart: _cart,
+                      nameOf: itemName,
+                      priceOf: itemPrice,
+                      waNumber: _waNumber,
+                      customerName: _customerName,
+                      customerPhone: _customerPhone,
+                      onChangeQty: _changeQty,
+                      onRemove: _removeItem,
+                      onClear: _clearCart,
+                      onOpenSettings: _openSettings,
+                      onCheckout: _checkout,
+                    ),
+              _ => const SizedBox.shrink(),
             },
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _tab,
