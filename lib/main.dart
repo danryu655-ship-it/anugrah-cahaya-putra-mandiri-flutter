@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -35,6 +36,19 @@ String formatIDR(double v) {
 
 String priceText(double? price) =>
     price == null ? 'Hubungi Kami' : formatIDR(price);
+
+/// Pesan error login pemilik yang membedakan penyebabnya — supaya admin
+/// tahu apakah salah email/password, koneksi lambat, atau server diblokir.
+String ownerLoginErrorMessage(Object e) {
+  if (e is OwnerAuthError) return e.message;
+  if (e is TimeoutException) {
+    return 'Login gagal — koneksi terlalu lambat (menunggu 30 detik tapi tidak ada jawaban). Coba di WiFi, lalu login lagi.';
+  }
+  if (e is SocketException) {
+    return 'Login gagal — server tidak ditemukan, kemungkinan diblokir jaringan ini. Coba WiFi lain / hotspot, atau ubah DNS HP ke 1.1.1.1, lalu login lagi.';
+  }
+  return 'Login gagal — periksa koneksi.';
+}
 
 IconData iconForCategory(String category) => switch (category) {
   'Paket Depot' => Icons.store,
@@ -610,10 +624,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _loadRemote();
       if (_tab == 2 && _isAdmin) _loadOrders();
       return null;
-    } on OwnerAuthError catch (e) {
-      return e.message;
-    } catch (_) {
-      return 'Login gagal — periksa koneksi.';
+    } catch (e) {
+      return ownerLoginErrorMessage(e);
     }
   }
 
@@ -2367,7 +2379,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Pesanan hanya bisa dilihat setelah login sebagai pemilik Supabase — nomor HP pelanggan tidak boleh bisa dibaca sembarang orang.',
+              'Pesanan hanya bisa dilihat setelah login sebagai pemilik Supabase — nomor HP pelanggan tidak boleh bisa dibaca sembarang orang. Login memakai email akun pemilik (bukan username dashboard).',
               style: TextStyle(color: Colors.grey, fontSize: 12),
             ),
             const SizedBox(height: 12),

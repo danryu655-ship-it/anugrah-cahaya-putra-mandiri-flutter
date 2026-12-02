@@ -120,7 +120,7 @@ class SupabaseOwnerService {
             headers: _jsonHeaders,
             body: jsonEncode({'email': email.trim(), 'password': password}),
           )
-          .timeout(const Duration(seconds: 15)),
+          .timeout(const Duration(seconds: 30)),
     );
     if (res.statusCode != 200) {
       throw OwnerAuthError(_authErrorMessage(res));
@@ -167,7 +167,7 @@ class SupabaseOwnerService {
             headers: _jsonHeaders,
             body: jsonEncode({'refresh_token': refreshToken}),
           )
-          .timeout(const Duration(seconds: 15)),
+          .timeout(const Duration(seconds: 30)),
     );
     if (res.statusCode != 200) {
       await signOut();
@@ -273,7 +273,7 @@ class SupabaseOwnerService {
               },
               body: jsonEncode(body),
             )
-            .timeout(const Duration(seconds: 15)),
+            .timeout(const Duration(seconds: 30)),
       );
       return res.statusCode == 200 || res.statusCode == 204;
     } catch (_) {

@@ -137,8 +137,9 @@ Navbar bawah selalu 3 tab, isinya beda per mode:
   memesan, dia yang melayani pesanan). Isi keranjang tidak terhapus, hanya
   tersembunyi; keluar dari Mode Admin, Keranjang muncul lagi.
 
-- Buka tab Pesanan, login sebagai pemilik Supabase bila diminta — pesanan
-  hanya bisa dilihat setelah login, karena berisi nomor HP pelanggan.
+- Buka tab Pesanan, login sebagai pemilik Supabase bila diminta (pakai
+  email akun pemilik, bukan username) — pesanan hanya bisa dilihat setelah
+  login, karena berisi nomor HP pelanggan.
 - Setiap pesanan menampilkan: nama + nomor HP pemesan (ketuk nomornya untuk
   membuka WhatsApp ke pelanggan), isi pesanan, total, dan tanggal.
 - **Tandai Selesai** untuk pesanan yang sudah dilayani; **Hapus** untuk
@@ -297,7 +298,7 @@ jalan penuh dengan data lokal.
 | Kembalikan semua harga | Mode Admin → Pengaturan → Reset Semua Harga ke Harga Web |
 | Sinkron katalog dari web sekarang | Pengaturan → Sinkronisasi → Sinkronkan Sekarang |
 
-**Versi panduan ini:** ACPM v1.0.0+15 (3 Des 2026) — navbar per mode (tamu: Keranjang, admin: Pesanan), sisanya sama dengan v+14.
+**Versi panduan ini:** ACPM v1.0.0+16 (3 Des 2026) — login pemilik menunggu 30 detik (bukan 15) + pesan gagal login dibedakan (salah email/password / koneksi lambat / server tidak ditemukan); login di APK memakai email akun pemilik, bukan username dashboard.
 Repo: https://github.com/danryu655-ship-it/anugrah-cahaya-putra-mandiri-flutter
 
 **Penting — update tanpa uninstall (mulai v1.0.0+9 rebuild 2 Des):** APK

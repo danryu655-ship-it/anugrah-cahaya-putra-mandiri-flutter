@@ -1,11 +1,15 @@
 // Pengujian pesanan tamu (v1.0.0+14): model, validasi, pesan WA,
 // normalisasi nomor HP, navbar admin 4 item, form checkout, dan
 // tampilan tab Pesanan.
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:anugrah_cahaya/data/orders.dart';
 import 'package:anugrah_cahaya/main.dart';
+import 'package:anugrah_cahaya/services/supabase_owner.dart';
 
 void main() {
   test('CustomerOrder round-trip JSON', () {
@@ -138,6 +142,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Nama wajib diisi.'), findsOneWidget);
     expect(checkoutCalled, isFalse);
+  });
+
+  test('ownerLoginErrorMessage membedakan timeout / tidak terjangkau', () {
+    expect(
+      ownerLoginErrorMessage(TimeoutException('lambat')),
+      contains('terlalu lambat'),
+    );
+    expect(
+      ownerLoginErrorMessage(const SocketException('gagal DNS')),
+      contains('tidak ditemukan'),
+    );
+    expect(
+      ownerLoginErrorMessage(
+        OwnerAuthError('Email atau password pemilik salah.'),
+      ),
+      'Email atau password pemilik salah.',
+    );
   });
 
   testWidgets('OrdersScreen: form login pemilik bila belum login', (
