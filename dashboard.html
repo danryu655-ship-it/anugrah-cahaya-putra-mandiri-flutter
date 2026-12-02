@@ -397,11 +397,11 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
       <div><b>ACPM</b><span>Depot Air Isi Ulang</span></div>
     </div>
     <h1 class="login-title">Login Dashboard Admin</h1>
-    <p class="login-sub">Masuk dengan email &amp; password akunmu. Katalog dan semua menu dashboard hanya tampil setelah login dan peran akunmu terkonfirmasi.</p>
+    <p class="login-sub">Masuk dengan username atau email &amp; password akunmu. Katalog dan semua menu dashboard hanya tampil setelah login dan peran akunmu terkonfirmasi.</p>
     <form id="loginForm" onsubmit="event.preventDefault();">
       <div class="field">
-        <label for="loginEmail">Email</label>
-        <input id="loginEmail" type="email" autocomplete="username" placeholder="nama@email.com">
+        <label for="loginEmail">Username atau email</label>
+        <input id="loginEmail" type="text" autocomplete="username" placeholder="danryu">
       </div>
       <div class="field">
         <label for="loginPass">Password</label>
@@ -591,7 +591,7 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
     <div class="sec-head admin-only" id="pengguna">
       <div>
         <h2>👤 Pengguna Dashboard</h2>
-        <p>Kelola siapa saja yang bisa login ke dashboard ini. Admin bisa membuka semua menu; User hanya bisa ubah gambar, harga, dan katalog. User baru menerima email undangan untuk membuat passwordnya sendiri — admin tidak pernah tahu password user.</p>
+        <p>Kelola siapa saja yang bisa login ke dashboard ini. Admin bisa membuka semua menu; User hanya bisa ubah gambar, harga, dan katalog. Tiap user punya username untuk login (selain email). User baru menerima email undangan untuk membuat passwordnya sendiri — admin tidak pernah tahu password user.</p>
       </div>
       <div class="right">
         <button class="btn-ghost" onclick="loadUsers()">🔄 Muat Ulang</button>
@@ -608,6 +608,11 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
           <label for="invName">Nama</label>
           <input id="invName" type="text" placeholder="cth. Budi" autocomplete="off">
         </div>
+      </div>
+      <div class="field">
+        <label for="invUsername">Username <span>— untuk login, wajib diisi</span></label>
+        <input id="invUsername" type="text" placeholder="cth. budi" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <div class="note">3–20 karakter: huruf kecil, angka, titik, underscore, atau strip saja. Username ini yang dipakai user untuk login (selain email).</div>
       </div>
       <div class="login-error" id="usersError" style="margin-bottom:10px"></div>
       <button class="btn-primary" id="inviteBtn" onclick="inviteUser()">✉️ Kirim Undangan</button>
@@ -879,6 +884,24 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
   </div>
 </div>
 
+<!-- ============ MODAL UBAH USERNAME ============ -->
+<div class="modal-overlay" id="usernameOverlay" role="dialog" aria-modal="true" aria-labelledby="usernameTitle">
+  <div class="modal" style="max-width:440px">
+    <h3 id="usernameTitle">Ubah Username</h3>
+    <div class="sub2" id="usernameText"></div>
+    <div class="field">
+      <label for="usernameInput">Username Baru</label>
+      <input id="usernameInput" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="cth. budi">
+      <div class="note">3–20 karakter: huruf kecil, angka, titik, underscore, atau strip saja.</div>
+    </div>
+    <div class="login-error" id="usernameError" style="margin-bottom:10px"></div>
+    <div class="modal-actions">
+      <button class="cancel" onclick="closeUsernameEditor()">Batal</button>
+      <button class="save" id="usernameSave" onclick="saveUsername()">Simpan Username</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1051,7 +1074,7 @@ function doForgot(){
   var email=document.getElementById('loginEmail').value.trim();
   var err=document.getElementById('loginError'), ok=document.getElementById('loginOk');
   err.style.display='none'; if(ok) ok.style.display='none';
-  if(!email){ err.textContent='Isi email dulu, lalu klik “Lupa password?” untuk menerima link reset.'; err.style.display='block'; return; }
+  if(!email||email.indexOf('@')<0){ err.textContent='Reset password dikirim lewat email — isi email akunmu di kolom di atas (bukan username), lalu klik “Lupa password?” lagi.'; err.style.display='block'; return; }
   var btn=document.getElementById('forgotBtn'); btn.disabled=true;
   sbFetch(SB_URL+'/auth/v1/recover',{method:'POST',headers:{'apikey':SB_ANON,'Content-Type':'application/json'},body:JSON.stringify({email:email})},45000,1)
   .then(function(r){ return r.text().then(function(t){ var d=null; try{ d=t?JSON.parse(t):null; }catch(e){}
@@ -1088,14 +1111,35 @@ function runLoginDiag(){
 var loginBusy=false;
 function doLogin(){
   if(loginBusy) return;
-  var email=document.getElementById('loginEmail').value.trim();
+  var idVal=document.getElementById('loginEmail').value.trim();
   var pass=document.getElementById('loginPass').value;
   var err=document.getElementById('loginError'); err.style.display='none';
-  if(!email){ err.textContent='Email belum diisi.'; err.style.display='block'; return; }
+  var okBox=document.getElementById('loginOk'); if(okBox) okBox.style.display='none';
+  if(!idVal){ err.textContent='Username atau email belum diisi.'; err.style.display='block'; return; }
   if(!pass){ err.textContent='Password belum diisi.'; err.style.display='block'; return; }
   var btn=document.getElementById('loginBtn');
   loginBusy=true; btn.disabled=true;
   var done=function(){ loginBusy=false; btn.disabled=false; btn.textContent='Masuk'; };
+  if(idVal.indexOf('@')>=0){
+    loginWithEmail(idVal,pass,done);
+  }else{
+    /* Tanpa '@' = username. Cocokkan dulu ke email lewat Edge Function
+       manage-user (aksi resolve_username, TANPA header Authorization —
+       endpoint ini memang dibuka untuk keperluan login), lalu login
+       seperti biasa dengan email hasil resolve + password yang diketik. */
+    btn.textContent='Mencari username…';
+    sbFetch(SB_URL+'/functions/v1/manage-user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'resolve_username',username:idVal.toLowerCase()})},45000,1)
+    .then(function(r){ return r.text().then(function(t){ var d=null; try{ d=t?JSON.parse(t):null; }catch(e){} return d; }); })
+    .then(function(d){
+      if(d&&d.ok&&d.email){ loginWithEmail(d.email,pass,done); }
+      else{ done(); err.textContent=(d&&d.error)||'Username tidak ditemukan.'; err.style.display='block'; }
+    })
+    .catch(function(e){ done(); err.textContent='Gagal memeriksa username: '+friendlyErr(e); err.style.display='block'; });
+  }
+}
+function loginWithEmail(email,pass,done){
+  var err=document.getElementById('loginError');
+  var btn=document.getElementById('loginBtn');
   /* Beri 45 detik per percobaan (dulu 20 detik — kurang, karena server
      login Supabase bisa butuh 15–40 detik saat bangun dari tidur) dan
      ulangi otomatis sampai 3x bila koneksinya putus di tengah jalan. */
@@ -1117,7 +1161,7 @@ function doLogin(){
       checkRoleAndEnter();
     }else{
       var msg=(res.d&&(res.d.error_description||res.d.msg||res.d.error))||'';
-      err.textContent=/invalid/i.test(msg)?'Login gagal — email atau password salah. Periksa lagi lalu coba.':('Login gagal: '+(msg||'coba lagi sebentar.'));
+      err.textContent=/invalid/i.test(msg)?'Login gagal — username/email atau password salah. Periksa lagi lalu coba.':('Login gagal: '+(msg||'coba lagi sebentar.'));
       err.style.display='block';
     }
   }).catch(function(e){
@@ -1197,30 +1241,70 @@ function renderUsers(){
         +'<option value="user"'+(role==='user'?' selected':'')+'>User</option></select>'
         +'<button class="btn-mini" onclick="setUserRole('+i+')">Simpan Peran</button>';
     }
-    acts+='<button class="btn-mini" onclick="resetUserPass('+i+')">Reset Password</button>'
+    acts+='<button class="btn-mini" onclick="openUsernameEditor('+i+')">Ubah Username</button>'
+      +'<button class="btn-mini" onclick="resetUserPass('+i+')">Reset Password</button>'
       +'<button class="btn-mini danger" onclick="askDeleteUser('+i+')">Hapus</button>';
     var row=document.createElement('div'); row.className='user-row';
     row.innerHTML='<div class="avatar">'+esc((u.display_name||u.email||'?').trim().charAt(0).toUpperCase()||'?')+'</div>'
       +'<div class="who"><b>'+esc(u.display_name||'(belum ada nama)')+'</b><span>'+esc(u.email||'')+'</span>'
+      +'<span>Username: <b style="display:inline;font-size:12.5px">'+esc(u.username||'—')+'</b></span>'
       +'<span>'+roleTag+(isSelf?' <span class="tag" style="background:var(--surface3);color:var(--ink2)">Kamu</span>':'')+'</span></div>'
       +'<div class="user-acts">'+acts+'</div>';
     wrap.appendChild(row);
   });
 }
+var USERNAME_RE=/^[a-z0-9._-]{3,20}$/;
+function usernameProblem(v){
+  if(!v) return 'Username belum diisi.';
+  if(!USERNAME_RE.test(v)) return 'Username tidak valid — pakai 3–20 karakter: huruf kecil, angka, titik, underscore, atau strip saja.';
+  return '';
+}
 function inviteUser(){
   var email=document.getElementById('invEmail').value.trim();
   var name=document.getElementById('invName').value.trim();
+  var username=document.getElementById('invUsername').value.trim().toLowerCase();
   usersError('');
   if(!email){ usersError('Email user baru belum diisi.'); return; }
   if(!name){ usersError('Nama user baru belum diisi.'); return; }
+  var up=usernameProblem(username); if(up){ usersError(up); return; }
   var btn=document.getElementById('inviteBtn'); btn.disabled=true; btn.textContent='Mengirim undangan…';
-  manageUser({action:'invite',email:email,display_name:name}).then(function(){
+  manageUser({action:'invite',email:email,display_name:name,username:username}).then(function(){
     btn.disabled=false; btn.textContent='✉️ Kirim Undangan';
-    document.getElementById('invEmail').value=''; document.getElementById('invName').value='';
-    toast('Undangan terkirim ke '+email+' — user membuat passwordnya sendiri lewat email itu.',3600);
+    document.getElementById('invEmail').value=''; document.getElementById('invName').value=''; document.getElementById('invUsername').value='';
+    toast('Undangan terkirim ke '+email+' — user membuat passwordnya sendiri lewat email itu, lalu login dengan username "'+username+'".',4200);
     loadUsers();
   }).catch(function(e){ btn.disabled=false; btn.textContent='✉️ Kirim Undangan'; usersError(friendlyErr(e)); });
 }
+var usernameEditIdx=-1;
+function openUsernameEditor(i){
+  var u=currentUsers[i]; if(!u) return;
+  usernameEditIdx=i;
+  document.getElementById('usernameText').innerHTML='Username untuk <b>'+esc(u.display_name||'')+'</b> ('+esc(u.email||'')+'). User login memakai username ini.';
+  var inp=document.getElementById('usernameInput'); inp.value=u.username||'';
+  var e=document.getElementById('usernameError'); e.style.display='none';
+  document.getElementById('usernameOverlay').classList.add('open');
+  setTimeout(function(){ inp.focus(); inp.select(); },60);
+}
+function closeUsernameEditor(){ document.getElementById('usernameOverlay').classList.remove('open'); usernameEditIdx=-1; }
+function saveUsername(){
+  var u=currentUsers[usernameEditIdx]; if(!u) return;
+  var username=document.getElementById('usernameInput').value.trim().toLowerCase();
+  var e=document.getElementById('usernameError');
+  var up=usernameProblem(username);
+  if(up){ e.textContent=up; e.style.display='block'; return; }
+  e.style.display='none';
+  var btn=document.getElementById('usernameSave'); btn.disabled=true; btn.textContent='Menyimpan…';
+  manageUser({action:'set_username',user_id:userIdOf(u),username:username}).then(function(){
+    btn.disabled=false; btn.textContent='Simpan Username';
+    closeUsernameEditor();
+    toast('Username '+(u.email||'')+' diubah menjadi "'+username+'".');
+    loadUsers();
+  }).catch(function(err){
+    btn.disabled=false; btn.textContent='Simpan Username';
+    e.textContent=friendlyErr(err); e.style.display='block';
+  });
+}
+document.getElementById('usernameOverlay').addEventListener('click',function(e){ if(e.target===this) closeUsernameEditor(); });
 function activateUser(i){
   var u=currentUsers[i]; if(!u) return; usersError('');
   manageUser({action:'activate',user_id:userIdOf(u),display_name:u.display_name||(u.email||'').split('@')[0]})
