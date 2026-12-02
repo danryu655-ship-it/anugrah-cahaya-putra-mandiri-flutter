@@ -328,10 +328,43 @@ body.locked label.needs-auth{opacity:.45}
 .import-result{background:var(--green-l);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.6;margin-top:6px}
 @media (max-width:900px){.io-grid{grid-template-columns:1fr}.auth-panel{grid-template-columns:1fr}}
 
+/* Login gate + peran */
+.login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:22px 16px}
+.login-card{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:30px 28px;width:100%;max-width:410px}
+.login-brand{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.login-brand b{font-size:19px;letter-spacing:.2px;display:block;line-height:1}
+.login-brand span{font-size:11.5px;color:var(--muted);font-weight:500}
+.login-title{font-size:21px;margin:0 0 6px;letter-spacing:-.01em}
+.login-sub{font-size:13px;color:var(--muted);font-weight:500;line-height:1.6;margin:0 0 16px}
+.login-ok{display:none;background:var(--green-l);color:var(--green);font-size:12.5px;font-weight:700;border-radius:9px;padding:9px 11px;line-height:1.5;margin-bottom:10px}
+.link-btn{background:none;border:0;color:var(--teal);font-weight:700;font-size:13px;cursor:pointer;width:100%;margin-top:8px;min-height:36px;font-family:inherit}
+.link-btn:hover{text-decoration:underline}
+.login-conn{display:flex;align-items:center;gap:9px;margin-top:18px;padding-top:16px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--ink2);font-weight:600}
+body.role-user .admin-only{display:none!important}
+
+/* Pengguna */
+.user-row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px dashed var(--line);flex-wrap:wrap}
+.user-row:last-child{border:0;padding-bottom:2px}
+.user-row .avatar{background:var(--teal-l);color:var(--teal-d)}
+.user-row .who{min-width:0;flex:1}
+.user-row .who b{font-size:14px;display:block}
+.user-row .who span{font-size:12.5px;color:var(--muted);font-weight:500;display:block;margin-top:2px}
+.user-acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:auto}
+.role-sel{border:1.5px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:8px;padding:0 8px;font-size:12.5px;font-weight:700;min-height:32px;font-family:inherit}
+.reset-box{margin-top:16px;background:var(--blue-l);border-radius:12px;padding:14px}
+.reset-box b{font-size:13.5px}
+.reset-box p{margin:4px 0 10px;font-size:12.5px;color:var(--ink2);font-weight:500;line-height:1.55}
+.reset-row{display:flex;gap:8px}
+.reset-row input{flex:1;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:9px 11px;font-size:12.5px;min-width:0;font-family:inherit}
+
 .foot-note{margin-top:22px;font-size:12px;color:var(--muted);text-align:center;font-weight:500}
 .toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,80px);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:12px;font-size:13.5px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:.3s;z-index:50;max-width:92vw;text-align:center;opacity:0;visibility:hidden;pointer-events:none}
 .toast.show{transform:translate(-50%,0);opacity:1;visibility:visible}
 .mobile-nav{display:none}
+/* Gerbang login: bilah bawah hanya boleh tampil setelah login berhasil DAN
+   peran terkonfirmasi (body.role-admin / body.role-user — state yang sama
+   dengan #appShell dan menu admin-only). Sebelum itu selalu tersembunyi. */
+body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
 
 @media (max-width:1080px){
   .kpis{grid-template-columns:repeat(2,1fr)}
@@ -345,7 +378,7 @@ body.locked label.needs-auth{opacity:.45}
   .main{padding:18px 16px 96px}
   .topbar h1{font-size:22px}
   .search input{width:110px}
-  .mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--line);z-index:40;padding:8px 6px calc(8px + env(safe-area-inset-bottom));justify-content:space-around}
+  body.role-admin .mobile-nav,body.role-user .mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--line);z-index:40;padding:8px 6px calc(8px + env(safe-area-inset-bottom));justify-content:space-around}
   .mobile-nav a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;font-weight:700;color:var(--muted);padding:6px 10px;border-radius:10px;min-height:48px;justify-content:center}
   .mobile-nav a.active{color:var(--teal);background:var(--teal-l)}
   .mobile-nav a span{font-size:19px}
@@ -355,7 +388,52 @@ body.locked label.needs-auth{opacity:.45}
 </style>
 </head>
 <body>
-<div class="shell">
+
+<!-- ============ LAYAR LOGIN (WAJIB) ============ -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="brand-mark">A</div>
+      <div><b>ACPM</b><span>Depot Air Isi Ulang</span></div>
+    </div>
+    <h1 class="login-title">Login Dashboard Admin</h1>
+    <p class="login-sub">Masuk dengan email &amp; password akunmu. Katalog dan semua menu dashboard hanya tampil setelah login dan peran akunmu terkonfirmasi.</p>
+    <form id="loginForm" onsubmit="event.preventDefault();">
+      <div class="field">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" autocomplete="username" placeholder="nama@email.com">
+      </div>
+      <div class="field">
+        <label for="loginPass">Password</label>
+        <input id="loginPass" type="password" autocomplete="current-password" placeholder="Password">
+      </div>
+      <div class="login-error" id="loginError"></div>
+      <div class="login-ok" id="loginOk"></div>
+      <button class="btn-primary" id="loginBtn" type="button" onclick="doLogin()" style="justify-content:center;width:100%">Masuk</button>
+      <button type="button" class="link-btn" id="forgotBtn" onclick="doForgot()">Lupa password?</button>
+    </form>
+    <div id="checkingBox" style="display:none;text-align:center;padding:8px 0">
+      <p class="login-sub" id="checkingText" style="margin-bottom:10px">Memeriksa sesi login…</p>
+      <div id="checkingActions" style="display:none;gap:8px;justify-content:center">
+        <button class="btn-ghost" type="button" onclick="checkRoleAndEnter()">🔄 Coba Lagi</button>
+        <button class="btn-ghost" type="button" onclick="doLogout()">Keluar</button>
+      </div>
+    </div>
+    <div id="inactiveBox" style="display:none">
+      <div class="login-error" style="display:block">Akun belum diaktifkan — hubungi admin</div>
+      <p class="login-sub" style="margin-top:12px">Akun <b id="inactiveEmail" style="color:var(--ink)"></b> sudah bisa login, tapi belum diberi peran oleh admin, jadi dashboard belum bisa dibuka. Minta admin mengaktifkan akunmu lewat menu Pengguna.</p>
+      <button class="btn-ghost" type="button" onclick="doLogout()" style="width:100%">Keluar</button>
+    </div>
+    <div class="login-conn">
+      <span class="conn-dot" id="loginConnDot"></span>
+      <span id="loginConnText">Menghubungkan ke Supabase…</span>
+      <button class="btn-ghost" type="button" id="loginTestBtn" onclick="runLoginDiag()" style="margin-left:auto;min-height:32px;font-size:12px;padding:0 10px">🔍 Tes Koneksi</button>
+    </div>
+    <p class="conn-diag mono" id="loginDiag"></p>
+  </div>
+</div>
+
+<div class="shell" id="appShell" style="display:none">
 
   <!-- ============ SIDEBAR ============ -->
   <aside class="sidebar">
@@ -373,8 +451,9 @@ body.locked label.needs-auth{opacity:.45}
       <div class="nav-label">Kelola</div>
       <a href="#produk"><span class="ico">✏️</span> Kelola Produk</a>
       <a href="#jasa"><span class="ico">🧰</span> Jasa &amp; Layanan</a>
-      <a href="#impor"><span class="ico">📥</span> Impor &amp; Ekspor</a>
-      <a href="#pengaturan"><span class="ico">📱</span> Telepon &amp; WA</a>
+      <a href="#pengguna" class="admin-only"><span class="ico">👤</span> Pengguna</a>
+      <a href="#impor" class="admin-only"><span class="ico">📥</span> Impor &amp; Ekspor</a>
+      <a href="#pengaturan" class="admin-only"><span class="ico">📱</span> Telepon &amp; WA</a>
       <a href="#"><span class="ico">💰</span> Keuangan</a>
       <a href="#"><span class="ico">📊</span> Laporan</a>
       <a href="#"><span class="ico">⚙️</span> Pengaturan</a>
@@ -385,8 +464,9 @@ body.locked label.needs-auth{opacity:.45}
       <button onclick="toast('Pengingat servis ditambahkan ke jadwal')">Atur Pengingat</button>
     </div>
     <div class="side-user">
-      <div class="avatar">DR</div>
-      <div><b>Danryu</b><span>Admin Depot</span></div>
+      <div class="avatar" id="sideAvatar">?</div>
+      <div style="min-width:0"><b id="sideUserName">—</b><span id="sideUserRole">—</span></div>
+      <button type="button" onclick="doLogout()" style="margin-left:auto;border:0;background:rgba(255,255,255,.16);color:#fff;font-weight:800;font-size:12px;border-radius:8px;cursor:pointer;padding:7px 11px;min-height:32px;flex-shrink:0">Keluar</button>
     </div>
   </aside>
 
@@ -421,21 +501,14 @@ body.locked label.needs-auth{opacity:.45}
         <p class="auth-note">Katalog di dashboard ini adalah data asli dari Supabase — database yang sama dengan APK pelanggan. Setiap perubahan harga &amp; foto yang tersimpan di sini tampil di APK saat pelanggan membukanya kembali. Bagian Pesanan, Stok Galon, Pengantaran, dan Pelanggan di halaman ini masih kosong karena belum digunakan.</p>
       </div>
       <div class="auth-box">
-        <form id="loginForm" onsubmit="event.preventDefault();">
-          <b>🔐 Login Pemilik</b>
-          <p>Ubah harga, foto, tambah/hapus produk &amp; jasa, dan import data hanya bisa dilakukan setelah login pemilik. Sebelum login, katalog hanya bisa dilihat.</p>
-          <input id="loginEmail" type="email" value="danryu655@gmail.com" autocomplete="username" aria-label="Email pemilik">
-          <input id="loginPass" type="password" placeholder="Password pemilik" autocomplete="current-password" aria-label="Password pemilik">
-          <div class="login-error" id="loginError"></div>
-          <button class="btn-primary" id="loginBtn" type="button" onclick="doLogin()" style="justify-content:center">🔓 Login Pemilik</button>
-        </form>
-        <div id="loggedInBox" style="display:none">
-          <b>✅ Login sebagai pemilik</b>
-          <p id="loggedInEmail" style="font-weight:800;color:var(--ink)"></p>
-          <p>Sesi tersimpan di browser ini, jadi tidak perlu login berulang. Tombol ubah harga, foto, jasa, dan import sekarang aktif.</p>
+        <div id="sessionBox">
+          <b>👤 Sesi Login</b>
+          <p id="sessionEmail" style="font-weight:800;color:var(--ink)"></p>
+          <p id="sessionRole"></p>
+          <p>Sesi tersimpan di browser ini, jadi tidak perlu login berulang.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
             <button class="btn-ghost" type="button" onclick="loadCatalog()">🔄 Muat Ulang Katalog</button>
-            <button class="btn-ghost" type="button" onclick="doLogout()">Logout</button>
+            <button class="btn-ghost" type="button" onclick="doLogout()">Keluar</button>
           </div>
         </div>
       </div>
@@ -514,14 +587,50 @@ body.locked label.needs-auth{opacity:.45}
     </div>
     <section class="card"><div id="svcList"><div style="text-align:center;color:var(--muted);font-weight:600;padding:18px">Memuat jasa dari Supabase…</div></div></section>
 
+    <!-- ============ PENGGUNA (ADMIN SAJA) ============ -->
+    <div class="sec-head admin-only" id="pengguna">
+      <div>
+        <h2>👤 Pengguna Dashboard</h2>
+        <p>Kelola siapa saja yang bisa login ke dashboard ini. Admin bisa membuka semua menu; User hanya bisa ubah gambar, harga, dan katalog. User baru menerima email undangan untuk membuat passwordnya sendiri — admin tidak pernah tahu password user.</p>
+      </div>
+      <div class="right">
+        <button class="btn-ghost" onclick="loadUsers()">🔄 Muat Ulang</button>
+      </div>
+    </div>
+    <section class="card admin-only">
+      <div class="card-head"><h2>➕ Tambah User</h2></div>
+      <div class="field-grid">
+        <div class="field">
+          <label for="invEmail">Email User Baru</label>
+          <input id="invEmail" type="email" placeholder="nama@email.com" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="invName">Nama</label>
+          <input id="invName" type="text" placeholder="cth. Budi" autocomplete="off">
+        </div>
+      </div>
+      <div class="login-error" id="usersError" style="margin-bottom:10px"></div>
+      <button class="btn-primary" id="inviteBtn" onclick="inviteUser()">✉️ Kirim Undangan</button>
+      <div class="card-head" style="margin-top:24px"><h2>Daftar Pengguna</h2><span class="hint">Ubah peran, reset password, aktifkan, atau hapus pengguna.</span></div>
+      <div id="usersList"><div style="text-align:center;color:var(--muted);font-weight:600;padding:18px">Memuat daftar pengguna…</div></div>
+      <div id="resetLinkBox" class="reset-box" style="display:none">
+        <b>🔑 Link Reset Password</b>
+        <p>Bagikan link ini ke pengguna supaya bisa membuat password baru:</p>
+        <div class="reset-row">
+          <input id="resetLinkInput" type="text" readonly aria-label="Link reset password">
+          <button class="btn-ghost" type="button" onclick="copyResetLink()">📋 Salin</button>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ IMPORT & EXPORT CSV ============ -->
-    <div class="sec-head" id="impor">
+    <div class="sec-head admin-only" id="impor">
       <div>
         <h2>📥 Import &amp; Export CSV</h2>
         <p>Export mengunduh katalog asli dari Supabase sebagai file CSV. Import memperbarui banyak produk/jasa sekaligus: unduh contohnya, isi di Excel atau Google Sheets, lalu upload kembali — sebelum disimpan, ada pratinjau &amp; validasi dulu.</p>
       </div>
     </div>
-    <section class="card">
+    <section class="card admin-only">
       <div class="io-grid">
         <div class="io-box">
           <b>⬇ Export Katalog</b>
@@ -545,13 +654,13 @@ body.locked label.needs-auth{opacity:.45}
     </section>
 
     <!-- ============ PENGATURAN KONTAK + PRATINJAU APK ============ -->
-    <div class="sec-head" id="pengaturan">
+    <div class="sec-head admin-only" id="pengaturan">
       <div>
         <h2>📱 Pengaturan Telepon &amp; WhatsApp</h2>
         <p>Nomor dan info yang diubah di sini adalah yang muncul di APK pelanggan — misalnya tombol pesan WhatsApp langsung menuju nomor di bawah ini.</p>
       </div>
     </div>
-    <section class="set-row">
+    <section class="set-row admin-only">
       <div class="card">
         <div class="field">
           <label for="setNama">Nama Depot <span>— tampil di header APK</span></label>
@@ -758,6 +867,18 @@ body.locked label.needs-auth{opacity:.45}
   </div>
 </div>
 
+<!-- ============ MODAL KONFIRMASI ============ -->
+<div class="modal-overlay" id="confirmOverlay" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal" style="max-width:440px">
+    <h3 id="confirmTitle">Hapus Pengguna?</h3>
+    <div class="sub2" id="confirmText"></div>
+    <div class="modal-actions">
+      <button class="cancel" onclick="closeConfirm()">Batal</button>
+      <button class="save" id="confirmBtn" style="background:var(--red)" onclick="runConfirm()">Hapus</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -778,6 +899,7 @@ var CATEGORIES=['Paket Depot','Mesin RO','Sparepart','Pasir & Media'];
 var SAVED_MSG='Tersimpan — APK pelanggan akan melihat perubahan ini saat dibuka kembali';
 var products=[], services=[];
 var session=null;
+var currentRole=null, currentUsers=[];
 var phCycle=['ph1','ph2','ph3','ph4','ph5','ph6'];
 var catEmoji={'Paket Depot':'🏭','Mesin RO':'🚰','Sparepart':'🔧','Pasir & Media':'🗂️'};
 
@@ -826,25 +948,142 @@ function saveSession(s){session=s;try{localStorage.setItem('acpmAdminSession',JS
 function clearSession(){session=null;try{localStorage.removeItem('acpmAdminSession')}catch(e){} renderAuth();}
 function loadSession(){
   try{var raw=localStorage.getItem('acpmAdminSession'); if(raw) session=JSON.parse(raw);}catch(e){session=null}
-  renderAuth();
-  if(session&&session.refresh_token&&session.expires_at&&Date.now()>session.expires_at-60000) refreshSession(null);
+  if(session&&session.access_token){
+    showChecking('Memeriksa sesi login tersimpan…');
+    if(session.refresh_token&&session.expires_at&&Date.now()>session.expires_at-60000){
+      refreshSession(function(ok){ if(ok){ checkRoleAndEnter(); } else { clearSession(); showLoginScreen(); } });
+    }else{
+      checkRoleAndEnter();
+    }
+  }else{
+    showLoginScreen();
+  }
 }
 function refreshSession(cb){
   if(!session||!session.refresh_token){ if(cb)cb(false); return; }
   sbFetch(SB_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{'apikey':SB_ANON,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token})},45000,1)
   .then(function(r){return r.json()})
   .then(function(d){
-    if(d&&d.access_token){ saveSession({access_token:d.access_token,refresh_token:d.refresh_token||session.refresh_token,expires_at:Date.now()+(d.expires_in||3600)*1000,email:session.email}); if(cb)cb(true); }
+    if(d&&d.access_token){ saveSession({access_token:d.access_token,refresh_token:d.refresh_token||session.refresh_token,expires_at:Date.now()+(d.expires_in||3600)*1000,email:session.email,user_id:(d.user&&d.user.id)||session.user_id}); if(cb)cb(true); }
     else{ clearSession(); if(cb)cb(false); }
   }).catch(function(){ if(cb)cb(false); });
 }
 function renderAuth(){
-  var loggedIn=!!ownerToken();
-  var lf=document.getElementById('loginForm'), lb=document.getElementById('loggedInBox');
-  if(lf) lf.style.display=loggedIn?'none':'';
-  if(lb){ lb.style.display=loggedIn?'':'none'; if(loggedIn) document.getElementById('loggedInEmail').textContent=session.email||''; }
-  document.body.classList.toggle('locked',!loggedIn);
+  var loggedIn=!!ownerToken()&&!!currentRole;
+  document.body.classList.toggle('role-admin',currentRole==='admin');
+  document.body.classList.toggle('role-user',currentRole==='user');
   document.querySelectorAll('button.needs-auth').forEach(function(b){ b.disabled=!loggedIn; });
+  var se=document.getElementById('sessionEmail'); if(se) se.textContent=session?(session.email||''):'';
+  var sr=document.getElementById('sessionRole');
+  if(sr) sr.textContent=currentRole==='admin'?'Peran: Admin — semua menu aktif, termasuk Pengguna, Impor & Ekspor, dan Telepon & WA.'
+    :currentRole==='user'?'Peran: User — hanya bisa ubah gambar, harga, dan katalog (Kelola Produk & Jasa). Menu Pengguna, Impor & Ekspor, dan Telepon & WA disembunyikan.':'';
+  var sn=document.getElementById('sideUserName'); if(sn) sn.textContent=session?(session.email||''):'—';
+  var sro=document.getElementById('sideUserRole'); if(sro) sro.textContent=currentRole==='admin'?'Admin':currentRole==='user'?'User':'—';
+  var av=document.getElementById('sideAvatar'); if(av) av.textContent=session&&session.email?session.email.trim().charAt(0).toUpperCase():'?';
+}
+
+/* --- Layar login & peran ---
+   Dashboard hanya tampil setelah login DAN peran terbaca dari tabel
+   acpm_user_roles (baris user_id = id pengguna yang login). Tanpa
+   baris peran, akun dianggap belum diaktifkan oleh admin. */
+function loginState(state){
+  var f=document.getElementById('loginForm'), c=document.getElementById('checkingBox'), i=document.getElementById('inactiveBox');
+  if(f) f.style.display=state==='form'?'':'none';
+  if(c) c.style.display=state==='checking'?'':'none';
+  if(i) i.style.display=state==='inactive'?'':'none';
+}
+function showChecking(msg){
+  var l=document.getElementById('loginScreen'); if(l) l.style.display='';
+  loginState('checking');
+  var t=document.getElementById('checkingText'); if(t) t.textContent=msg||'Memeriksa sesi login…';
+  var a=document.getElementById('checkingActions'); if(a) a.style.display='none';
+}
+function showInactive(){
+  loginState('inactive');
+  var e=document.getElementById('inactiveEmail'); if(e) e.textContent=session?(session.email||''):'';
+}
+function showLoginScreen(){
+  var s=document.getElementById('appShell'); if(s) s.style.display='none';
+  var l=document.getElementById('loginScreen'); if(l) l.style.display='';
+  loginState('form');
+}
+function enterApp(){
+  var l=document.getElementById('loginScreen'); if(l) l.style.display='none';
+  var s=document.getElementById('appShell'); if(s) s.style.display='';
+  window.scrollTo(0,0);
+  renderAuth();
+  loadCatalog();
+  if(currentRole==='admin') loadUsers();
+  toast('Login berhasil sebagai '+(currentRole==='admin'?'Admin':'User')+'.');
+}
+function fetchRole(){
+  var go=function(){
+    return sbFetch(SB_URL+'/rest/v1/acpm_user_roles?select=role&user_id=eq.'+encodeURIComponent(session.user_id),{headers:{'apikey':SB_ANON,'Authorization':'Bearer '+ownerToken()}},30000,1)
+    .then(function(r){ return r.text().then(function(t){ var d=null; try{ d=t?JSON.parse(t):null; }catch(e){}
+      if(!r.ok) throw new Error((d&&(d.message||d.error||d.hint))||('HTTP '+r.status));
+      return d;
+    }); });
+  };
+  if(!session) return Promise.resolve(null);
+  if(!session.user_id){
+    /* Sesi lama yang tersimpan sebelum kolom user_id ada — ambil id dari endpoint user */
+    return sbFetch(SB_URL+'/auth/v1/user',{headers:{'apikey':SB_ANON,'Authorization':'Bearer '+ownerToken()}},30000,1)
+    .then(function(r){ return r.json(); })
+    .then(function(u){ if(u&&u.id){ session.user_id=u.id; try{ localStorage.setItem('acpmAdminSession',JSON.stringify(session)); }catch(e){} } return go(); });
+  }
+  return go();
+}
+function checkRoleAndEnter(){
+  if(!session||!ownerToken()){ showLoginScreen(); return; }
+  showChecking('Login diterima — memeriksa peran akun…');
+  fetchRole().then(function(rows){
+    var role=rows&&rows.length?rows[0].role:null;
+    if(role==='admin'||role==='user'){ currentRole=role; enterApp(); }
+    else{ currentRole=null; showInactive(); }
+  }).catch(function(e){
+    currentRole=null;
+    loginState('checking');
+    var t=document.getElementById('checkingText'); if(t) t.textContent='Peran akun belum bisa diperiksa: '+friendlyErr(e);
+    var a=document.getElementById('checkingActions'); if(a) a.style.display='flex';
+  });
+}
+function doForgot(){
+  var email=document.getElementById('loginEmail').value.trim();
+  var err=document.getElementById('loginError'), ok=document.getElementById('loginOk');
+  err.style.display='none'; if(ok) ok.style.display='none';
+  if(!email){ err.textContent='Isi email dulu, lalu klik “Lupa password?” untuk menerima link reset.'; err.style.display='block'; return; }
+  var btn=document.getElementById('forgotBtn'); btn.disabled=true;
+  sbFetch(SB_URL+'/auth/v1/recover',{method:'POST',headers:{'apikey':SB_ANON,'Content-Type':'application/json'},body:JSON.stringify({email:email})},45000,1)
+  .then(function(r){ return r.text().then(function(t){ var d=null; try{ d=t?JSON.parse(t):null; }catch(e){}
+    btn.disabled=false;
+    if(r.ok){ if(ok){ ok.textContent='Link reset terkirim ke email '+email+' — periksa kotak masuk (dan folder spam) untuk membuat password baru.'; ok.style.display='block'; } }
+    else{ err.textContent='Gagal mengirim link reset: '+((d&&(d.error_description||d.msg||d.error))||('HTTP '+r.status)); err.style.display='block'; }
+  }); })
+  .catch(function(e){ btn.disabled=false; err.textContent='Gagal mengirim link reset: '+friendlyErr(e); err.style.display='block'; });
+}
+function runLoginDiag(){
+  var dg=document.getElementById('loginDiag'), tb=document.getElementById('loginTestBtn');
+  if(!dg) return;
+  if(tb){ tb.disabled=true; tb.textContent='Mengetes…'; }
+  dg.style.display='block'; dg.textContent='Mengetes koneksi dari browser ini…';
+  probe(SB_URL+'/auth/v1/health',{headers:{'apikey':SB_ANON}},12000).then(function(r1){
+    return probe(SB_URL+'/rest/v1/acpm_products?select=id&limit=1',{headers:{'apikey':SB_ANON,'Authorization':'Bearer '+SB_ANON}},12000).then(function(r2){ return [r1,r2]; });
+  }).then(function(rr){
+    return probe('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400&display=swap',{},12000).then(function(r3){ return [rr[0],rr[1],r3]; });
+  }).then(function(rr){
+    var lines=['Hasil tes dari browser ini:',
+      (rr[0].ok?'✓ ':'✗ ')+'Server Supabase (health): '+rr[0].note,
+      (rr[1].ok?'✓ ':'✗ ')+'Database katalog (REST): '+rr[1].note,
+      (rr[2].ok?'✓ ':'✗ ')+'Internet umum (Google Fonts): '+rr[2].note];
+    if(!rr[0].ok&&!rr[1].ok&&rr[2].ok) lines.push('Kesimpulan: internet jalan, tapi supabase.co tidak terjangkau dari jaringan ini — pola pemblokiran DNS/ISP. Pindah jaringan (hotspot HP) atau ganti DNS ke 1.1.1.1.');
+    else if(!rr[0].ok&&!rr[2].ok) lines.push('Kesimpulan: browser ini tidak bisa keluar ke internet sama sekali — periksa Wi-Fi / data lebih dulu.');
+    else if(rr[0].ok) lines.push('Kesimpulan: Supabase terjangkau — silakan login.');
+    dg.textContent=lines.join('\n'); dg.style.display='block';
+    var d=document.getElementById('loginConnDot'), t=document.getElementById('loginConnText');
+    if(d) d.className='conn-dot'+(rr[0].ok?' ok':' err');
+    if(t) t.textContent=rr[0].ok?'Terhubung ke Supabase — silakan login.':'Belum bisa menjangkau Supabase — lihat hasil tes di bawah.';
+    if(tb){ tb.disabled=false; tb.textContent='🔍 Tes Koneksi'; }
+  });
 }
 var loginBusy=false;
 function doLogin(){
@@ -856,7 +1095,7 @@ function doLogin(){
   if(!pass){ err.textContent='Password belum diisi.'; err.style.display='block'; return; }
   var btn=document.getElementById('loginBtn');
   loginBusy=true; btn.disabled=true;
-  var done=function(){ loginBusy=false; btn.disabled=false; btn.textContent='🔓 Login Pemilik'; };
+  var done=function(){ loginBusy=false; btn.disabled=false; btn.textContent='Masuk'; };
   /* Beri 45 detik per percobaan (dulu 20 detik — kurang, karena server
      login Supabase bisa butuh 15–40 detik saat bangun dari tidur) dan
      ulangi otomatis sampai 3x bila koneksinya putus di tengah jalan. */
@@ -873,9 +1112,9 @@ function doLogin(){
   .then(function(res){
     done();
     if(res.ok&&res.d.access_token){
-      saveSession({access_token:res.d.access_token,refresh_token:res.d.refresh_token,expires_at:Date.now()+(res.d.expires_in||3600)*1000,email:email});
+      saveSession({access_token:res.d.access_token,refresh_token:res.d.refresh_token,expires_at:Date.now()+(res.d.expires_in||3600)*1000,email:email,user_id:(res.d.user&&res.d.user.id)||null});
       document.getElementById('loginPass').value='';
-      toast('Login berhasil — tombol ubah harga, foto, jasa, dan import sekarang aktif.');
+      checkRoleAndEnter();
     }else{
       var msg=(res.d&&(res.d.error_description||res.d.msg||res.d.error))||'';
       err.textContent=/invalid/i.test(msg)?'Login gagal — email atau password salah. Periksa lagi lalu coba.':('Login gagal: '+(msg||'coba lagi sebentar.'));
@@ -885,15 +1124,162 @@ function doLogin(){
     done();
     if(e&&e.name==='AbortError'){
       err.textContent='Login gagal — Supabase tidak merespons setelah 3 percobaan (servernya sedang sangat lambat). Tunggu ±1 menit lalu klik Login lagi; biasanya percobaan berikutnya langsung masuk.';
-    }else if(connState==='error'){
-      err.textContent='Login gagal — dashboard ini sedang tidak bisa menjangkau Supabase dari browser/jaringan ini, sama seperti katalog di panel atas. Login tidak bisa lewat jalur perantara (password tidak boleh dikirim lewat pihak ketiga), jadi pindah jaringan dulu (mis. hotspot HP) — halaman otomatis tersambung lagi begitu jaringan berubah — lalu klik Login.';
     }else{
-      err.textContent='Login gagal — tidak bisa terhubung ke Supabase setelah 3 percobaan. Periksa koneksi internet lalu coba lagi.';
+      err.textContent='Login gagal — tidak bisa terhubung ke Supabase setelah 3 percobaan. Periksa koneksi internet lalu coba lagi, atau klik Tes Koneksi di bawah untuk melihat titik gagalnya.';
     }
     err.style.display='block';
   });
 }
-function doLogout(){ clearSession(); toast('Sudah logout — tombol ubah data dikunci lagi.'); }
+function doLogout(){
+  clearSession(); currentRole=null; currentUsers=[];
+  document.body.classList.remove('role-admin','role-user');
+  showLoginScreen();
+  toast('Sudah keluar — login lagi untuk membuka dashboard.');
+}
+
+/* --- Kelola pengguna via Edge Function manage-user (Admin saja) ---
+   Semua aksi memanggil POST /functions/v1/manage-user dengan token
+   sesi login sebagai Bearer. Kunci admin tidak pernah ada di halaman
+   ini — pembuatan akun terjadi di sisi server Supabase. */
+function manageUser(payload){
+  if(!ownerToken()) return Promise.reject(new Error('Belum login.'));
+  var go=function(){
+    return sbFetch(SB_URL+'/functions/v1/manage-user',{method:'POST',headers:{'apikey':SB_ANON,'Authorization':'Bearer '+ownerToken(),'Content-Type':'application/json'},body:JSON.stringify(payload)},45000,1)
+    .then(function(r){ return r.text().then(function(t){ var d=null; try{ d=t?JSON.parse(t):null; }catch(e){}
+      if(!d) throw new Error('Server pengguna tidak merespons dengan benar (HTTP '+r.status+').');
+      if(d.ok===false) throw new Error(d.error||'Aksi pengguna gagal.');
+      if(!r.ok&&d.ok!==true) throw new Error(d.error||('HTTP '+r.status));
+      return d;
+    }); });
+  };
+  if(session.expires_at&&Date.now()>session.expires_at-60000&&session.refresh_token){
+    return new Promise(function(res,rej){ refreshSession(function(){ go().then(res,rej); }); });
+  }
+  return go();
+}
+function usersError(msg){
+  var e=document.getElementById('usersError'); if(!e) return;
+  if(msg){ e.textContent=msg; e.style.display='block'; } else e.style.display='none';
+}
+function userIdOf(u){ return u.user_id||u.id||u.uid||''; }
+function loadUsers(){
+  var wrap=document.getElementById('usersList'); if(!wrap) return;
+  usersError('');
+  wrap.innerHTML='<div style="text-align:center;color:var(--muted);font-weight:600;padding:18px">Memuat daftar pengguna…</div>';
+  manageUser({action:'list'}).then(function(d){
+    currentUsers=(d&&(d.users||d.data))||[];
+    renderUsers();
+  }).catch(function(e){
+    wrap.innerHTML='<div style="text-align:center;color:var(--muted);font-weight:600;padding:18px">Daftar pengguna belum bisa dimuat.</div>';
+    usersError(friendlyErr(e));
+  });
+}
+function renderUsers(){
+  var wrap=document.getElementById('usersList'); if(!wrap) return; wrap.innerHTML='';
+  if(!currentUsers.length){
+    wrap.innerHTML='<div style="text-align:center;color:var(--muted);font-weight:600;padding:18px">Belum ada pengguna — undang user pertama lewat form Tambah User di atas.</div>';
+    return;
+  }
+  currentUsers.forEach(function(u,i){
+    var uid=userIdOf(u);
+    var role=u.role||null;
+    var pending=!role;
+    var isSelf=!!(session&&uid&&session.user_id&&uid===session.user_id);
+    var roleTag=pending?'<span class="tag warn">Belum aktif</span>'
+      :role==='admin'?'<span class="tag ok">Admin</span>'
+      :'<span class="tag" style="background:var(--blue-l);color:var(--blue)">User</span>';
+    var acts;
+    if(pending){
+      acts='<button class="btn-mini" onclick="activateUser('+i+')">✓ Aktifkan</button>';
+    }else{
+      acts='<select class="role-sel" id="roleSel'+i+'" aria-label="Peran pengguna">'
+        +'<option value="admin"'+(role==='admin'?' selected':'')+'>Admin</option>'
+        +'<option value="user"'+(role==='user'?' selected':'')+'>User</option></select>'
+        +'<button class="btn-mini" onclick="setUserRole('+i+')">Simpan Peran</button>';
+    }
+    acts+='<button class="btn-mini" onclick="resetUserPass('+i+')">Reset Password</button>'
+      +'<button class="btn-mini danger" onclick="askDeleteUser('+i+')">Hapus</button>';
+    var row=document.createElement('div'); row.className='user-row';
+    row.innerHTML='<div class="avatar">'+esc((u.display_name||u.email||'?').trim().charAt(0).toUpperCase()||'?')+'</div>'
+      +'<div class="who"><b>'+esc(u.display_name||'(belum ada nama)')+'</b><span>'+esc(u.email||'')+'</span>'
+      +'<span>'+roleTag+(isSelf?' <span class="tag" style="background:var(--surface3);color:var(--ink2)">Kamu</span>':'')+'</span></div>'
+      +'<div class="user-acts">'+acts+'</div>';
+    wrap.appendChild(row);
+  });
+}
+function inviteUser(){
+  var email=document.getElementById('invEmail').value.trim();
+  var name=document.getElementById('invName').value.trim();
+  usersError('');
+  if(!email){ usersError('Email user baru belum diisi.'); return; }
+  if(!name){ usersError('Nama user baru belum diisi.'); return; }
+  var btn=document.getElementById('inviteBtn'); btn.disabled=true; btn.textContent='Mengirim undangan…';
+  manageUser({action:'invite',email:email,display_name:name}).then(function(){
+    btn.disabled=false; btn.textContent='✉️ Kirim Undangan';
+    document.getElementById('invEmail').value=''; document.getElementById('invName').value='';
+    toast('Undangan terkirim ke '+email+' — user membuat passwordnya sendiri lewat email itu.',3600);
+    loadUsers();
+  }).catch(function(e){ btn.disabled=false; btn.textContent='✉️ Kirim Undangan'; usersError(friendlyErr(e)); });
+}
+function activateUser(i){
+  var u=currentUsers[i]; if(!u) return; usersError('');
+  manageUser({action:'activate',user_id:userIdOf(u),display_name:u.display_name||(u.email||'').split('@')[0]})
+  .then(function(){ toast('Pengguna '+(u.email||'')+' diaktifkan.'); loadUsers(); })
+  .catch(function(e){ usersError(friendlyErr(e)); });
+}
+function setUserRole(i){
+  var u=currentUsers[i]; if(!u) return;
+  var sel=document.getElementById('roleSel'+i); if(!sel) return; usersError('');
+  manageUser({action:'set_role',user_id:userIdOf(u),role:sel.value})
+  .then(function(){ toast('Peran '+(u.email||'')+' diubah menjadi '+(sel.value==='admin'?'Admin':'User')+'.'); loadUsers(); })
+  .catch(function(e){ usersError(friendlyErr(e)); });
+}
+function resetUserPass(i){
+  var u=currentUsers[i]; if(!u||!u.email) return; usersError('');
+  manageUser({action:'reset_password',email:u.email}).then(function(d){
+    var link=d&&(d.link||d.reset_link||d.action_link||d.url);
+    if(link){
+      var box=document.getElementById('resetLinkBox'), inp=document.getElementById('resetLinkInput');
+      inp.value=link; box.style.display='block';
+      box.scrollIntoView({behavior:'smooth',block:'center'});
+    }else{
+      toast('Link reset password untuk '+u.email+' dibuat.',3200);
+    }
+  }).catch(function(e){ usersError(friendlyErr(e)); });
+}
+function copyResetLink(){
+  var inp=document.getElementById('resetLinkInput'); if(!inp||!inp.value) return;
+  inp.select(); inp.setSelectionRange(0,inp.value.length);
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(inp.value).then(function(){ toast('Link reset tersalin.'); },function(){ toast('Teks link sudah dipilih — salin manual.'); });
+  }else{
+    try{ document.execCommand('copy'); toast('Link reset tersalin.'); }catch(e){ toast('Teks link sudah dipilih — salin manual.'); }
+  }
+}
+function askDeleteUser(i){
+  var u=currentUsers[i]; if(!u) return;
+  askConfirm('Hapus Pengguna?',
+    'Pengguna <b>'+esc(u.display_name||'')+'</b> ('+esc(u.email||'')+') akan dihapus dan tidak bisa login lagi ke dashboard ini. Tindakan ini tidak bisa dibatalkan.',
+    'Hapus', function(){
+      usersError('');
+      manageUser({action:'delete',user_id:userIdOf(u)})
+      .then(function(){ toast('Pengguna '+(u.email||'')+' dihapus.'); loadUsers(); })
+      .catch(function(e){ usersError(friendlyErr(e)); });
+    });
+}
+
+/* --- Dialog konfirmasi in-page --- */
+var confirmCb=null;
+function askConfirm(title,text,btnLabel,cb){
+  document.getElementById('confirmTitle').textContent=title;
+  document.getElementById('confirmText').innerHTML=text;
+  document.getElementById('confirmBtn').textContent=btnLabel;
+  confirmCb=cb;
+  document.getElementById('confirmOverlay').classList.add('open');
+}
+function closeConfirm(){ document.getElementById('confirmOverlay').classList.remove('open'); confirmCb=null; }
+function runConfirm(){ var cb=confirmCb; closeConfirm(); if(cb) cb(); }
+document.getElementById('confirmOverlay').addEventListener('click',function(e){ if(e.target===this) closeConfirm(); });
 
 /* --- Baca & tulis Supabase --- */
 var connState='loading', lastDiag='';
@@ -1336,7 +1722,12 @@ function saveImport(){
    tidak dipakai) supaya katalog & login tidak menunggu lama. */
 try{ sbOnce(SB_URL+'/auth/v1/health',{headers:{'apikey':SB_ANON}},15000).catch(function(){}); }catch(e){}
 loadSession();
-loadCatalog();
+/* Status koneksi di layar login — koneksi ke Supabase tetap otomatis */
+probe(SB_URL+'/auth/v1/health',{headers:{'apikey':SB_ANON}},12000).then(function(r){
+  var d=document.getElementById('loginConnDot'), t=document.getElementById('loginConnText');
+  if(d) d.className='conn-dot'+(r.ok?' ok':' err');
+  if(t) t.textContent=r.ok?'Terhubung ke Supabase — silakan login.':'Belum bisa menjangkau Supabase — periksa koneksi internet, atau klik Tes Koneksi.';
+});
 
 /* Pulih sendiri: begitu jaringan kembali atau tab aktif lagi dan
    katalog masih gagal, muat ulang tanpa menunggu klik. */
