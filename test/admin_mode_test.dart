@@ -1,4 +1,5 @@
-// Pengujian role ACPM: layar login, Tamu (tanpa tombol edit), PIN salah.
+// Pengujian role ACPM: splash lalu langsung katalog sebagai Tamu (tanpa
+// tombol edit), PIN salah di dialog admin Pengaturan.
 // PIN benar end-to-end tidak diuji di sini karena PIN asli tidak boleh
 // tertulis di repo/test dalam bentuk apa pun. Logika "PIN benar diterima"
 // diuji unit dengan hash yang disuntikkan ke verifyPin(), dan tampilan
@@ -29,36 +30,45 @@ void main() {
     expect(verifyPin('1234', hash: hash), isFalse);
   });
 
-  testWidgets('layar awal: logo + Login Admin + Tamu, sesuai mockup', (
+  testWidgets('layar awal: splash lalu langsung masuk katalog sebagai tamu', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const AnugrahCahayaApp());
+    await tester.pump();
+    // Splash tampil dulu: logo + tagline, katalog belum terlihat.
+    expect(find.text('SPESIALIS DEPOT AIR MINUM'), findsOneWidget);
+    expect(find.text('Karbon Filter'), findsNothing);
+    await tester.pumpAndSettle();
+    // Tanpa ketuk apa pun, langsung masuk katalog sebagai tamu.
+    expect(find.text('Paket Depot Air Mineral Standar'), findsOneWidget);
+    expect(find.text('Login Admin'), findsNothing);
+    expect(find.text('Masuk sebagai Tamu'), findsNothing);
+    expect(find.text('Masukkan PIN Admin'), findsNothing);
+  });
+
+  testWidgets('PIN salah di Pengaturan: pesan tampil, tetap mode Tamu', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const AnugrahCahayaApp());
     await tester.pumpAndSettle();
-    expect(find.text('ACPM'), findsOneWidget);
-    expect(find.text('Login Admin'), findsOneWidget);
-    expect(find.text('Masukkan PIN Admin'), findsOneWidget);
-    expect(find.text('Masuk sebagai Admin'), findsOneWidget);
-    expect(find.text('Masuk sebagai Tamu'), findsOneWidget);
-    expect(find.text('atau'), findsOneWidget);
-    expect(
-      find.textContaining('Tamu hanya bisa melihat katalog dan memesan'),
-      findsOneWidget,
-    );
-    // Katalog belum terlihat sebelum masuk.
-    expect(find.text('Karbon Filter'), findsNothing);
-  });
-
-  testWidgets('PIN salah: pesan tampil, tetap di layar login', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const AnugrahCahayaApp());
+    await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '1234');
     await tester.tap(find.text('Masuk sebagai Admin'));
     await tester.pumpAndSettle();
-    expect(find.text('PIN salah, coba lagi'), findsOneWidget);
-    expect(find.text('Masuk sebagai Tamu'), findsOneWidget);
-    expect(find.text('Karbon Filter'), findsNothing);
+    // Dialog PIN terbuka (judul 'Mode Admin' juga ada di halaman
+    // Pengaturan di belakang dialog, jadi cek label field-nya).
+    expect(find.text('PIN Admin'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '1234');
+    await tester.tap(find.text('Masuk'));
+    await tester.pumpAndSettle();
+    expect(find.text('PIN salah'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    // Masih tamu: Pengaturan tetap menawarkan masuk admin, bukan keluar.
+    expect(find.text('Masuk sebagai Admin'), findsOneWidget);
+    expect(find.text('Keluar dari Mode Admin'), findsNothing);
   });
 
   testWidgets('mode Tamu: detail produk tanpa tombol edit apa pun', (
@@ -67,11 +77,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const AnugrahCahayaApp());
     await tester.pumpAndSettle();
-    // Layar login lebih tinggi dari viewport test 800x600: scroll dulu.
-    await tester.ensureVisible(find.text('Masuk sebagai Tamu'));
-    await tester.tap(find.text('Masuk sebagai Tamu'));
-    await tester.pumpAndSettle();
-    // Produk pertama langsung terlihat tanpa scroll.
+    // Langsung masuk katalog sebagai tamu, tanpa layar login.
     expect(find.text('Paket Depot Air Mineral Standar'), findsOneWidget);
     await tester.tap(find.text('Paket Depot Air Mineral Standar'));
     await tester.pumpAndSettle();
@@ -227,9 +233,6 @@ void main() {
   ) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const AnugrahCahayaApp());
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Masuk sebagai Tamu'));
-    await tester.tap(find.text('Masuk sebagai Tamu'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();

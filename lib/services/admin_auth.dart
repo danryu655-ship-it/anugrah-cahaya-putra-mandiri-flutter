@@ -39,72 +39,85 @@ bool _constantTimeEquals(String a, String b) {
 
 /// Dialog PIN Admin. Panggil dari AppBar / Pengaturan.
 /// [onUnlocked] dipanggil dengan true hanya bila PIN benar.
+///
+/// Controller dimiliki State dialog sendiri dan dibuang di State.dispose —
+/// JANGAN buang controller secara sinkron setelah `await showDialog`
+/// kembali, karena animasi pop masih memakai field-nya dan aplikasi
+/// crash "TextEditingController was used after being disposed".
+class _AdminPinDialog extends StatefulWidget {
+  const _AdminPinDialog();
+  @override
+  State<_AdminPinDialog> createState() => _AdminPinDialogState();
+}
+
+class _AdminPinDialogState extends State<_AdminPinDialog> {
+  final _ctrl = TextEditingController();
+  String _error = '';
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (verifyPin(_ctrl.text.trim())) {
+      Navigator.pop(context, true);
+    } else {
+      setState(() => _error = 'PIN salah');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Mode Admin'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Masukkan PIN Admin 4 digit untuk mengubah harga dan nomor WA.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            keyboardType: TextInputType.number,
+            obscureText: true,
+            maxLength: 4,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'PIN Admin',
+              border: OutlineInputBorder(),
+              counterText: '',
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+          if (_error.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(_error, style: const TextStyle(color: Colors.red)),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Masuk')),
+      ],
+    );
+  }
+}
+
 Future<void> showAdminPinDialog(
   BuildContext context, {
   required ValueChanged<bool> onUnlocked,
 }) async {
-  final ctrl = TextEditingController();
-  var error = '';
   final ok = await showDialog<bool>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) {
-        return AlertDialog(
-          title: const Text('Mode Admin'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Masukkan PIN Admin 4 digit untuk mengubah harga dan nomor WA.',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: ctrl,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 4,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'PIN Admin',
-                  border: OutlineInputBorder(),
-                  counterText: '',
-                ),
-                onSubmitted: (_) {
-                  if (verifyPin(ctrl.text.trim())) {
-                    Navigator.pop(ctx, true);
-                  } else {
-                    setDialogState(() => error = 'PIN salah');
-                  }
-                },
-              ),
-              if (error.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(error, style: const TextStyle(color: Colors.red)),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (verifyPin(ctrl.text.trim())) {
-                  Navigator.pop(ctx, true);
-                } else {
-                  setDialogState(() => error = 'PIN salah');
-                }
-              },
-              child: const Text('Masuk'),
-            ),
-          ],
-        );
-      },
-    ),
+    builder: (ctx) => const _AdminPinDialog(),
   );
-  ctrl.dispose();
   if (ok == true && context.mounted) {
     onUnlocked(true);
     ScaffoldMessenger.of(context).showSnackBar(

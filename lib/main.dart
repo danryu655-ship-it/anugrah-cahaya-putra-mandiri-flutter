@@ -161,10 +161,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   List<Product> _catalog = products;
   List<ServiceItem> _serviceList = services;
   // Mode Admin: MEMORI SAJA, sengaja tidak disimpan ke SharedPreferences.
-  // Tiap aplikasi ditutup lalu dibuka lagi, muncul layar login lagi.
+  // Tiap aplikasi ditutup lalu dibuka lagi, mode admin mati. Masuk admin
+  // lewat Pengaturan → Masuk sebagai Admin (PIN 4 digit).
   bool _isAdmin = false;
-  // Sudah melewati layar sambutan/login? false = tampilkan layar login.
-  bool _entered = false;
+  // Splash: tampil sebentar saat aplikasi dibuka, lalu langsung masuk
+  // katalog sebagai tamu (pelanggan) — tanpa layar login.
+  bool _showingSplash = true;
   // Override gambar produk oleh admin: id produk -> aset kategori / URL.
   Map<String, String> _imageOverrides = {};
   // Login pemilik Supabase (untuk upload foto ke Storage). Email saja yang
@@ -180,6 +182,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _loadRemote();
     _owner.storedEmail().then((e) {
       if (mounted) setState(() => _ownerEmail = e);
+    });
+    // Splash sebentar, lalu langsung masuk katalog sebagai tamu.
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _showingSplash = false);
     });
   }
 
@@ -608,19 +614,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    // Layar sambutan/login: muncul setiap kali aplikasi dibuka.
-    if (!_entered) {
-      return WelcomeScreen(
-        onGuest: () => setState(() {
-          _isAdmin = false;
-          _entered = true;
-        }),
-        onAdminUnlocked: () => setState(() {
-          _isAdmin = true;
-          _entered = true;
-        }),
-      );
-    }
+    // Splash sebentar, lalu langsung masuk katalog sebagai tamu.
+    if (_showingSplash) return const SplashScreen();
     final cartCount = _cart.fold<int>(0, (a, e) => a + e.qty);
     return Scaffold(
       appBar: AppBar(
@@ -680,54 +675,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 }
 
-// ---------------- LAYAR SAMBUTAN / LOGIN ----------------
-// Muncul setiap kali aplikasi dibuka dari kondisi tertutup.
-// Tamu masuk tanpa PIN; admin masuk dengan PIN 4 digit.
-// PIN salah -> "PIN salah, coba lagi", tetap di layar ini.
-class WelcomeScreen extends StatefulWidget {
-  const WelcomeScreen({
-    super.key,
-    required this.onGuest,
-    required this.onAdminUnlocked,
-  });
-  final VoidCallback onGuest;
-  final VoidCallback onAdminUnlocked;
-  @override
-  State<WelcomeScreen> createState() => _WelcomeScreenState();
-}
-
-class _WelcomeScreenState extends State<WelcomeScreen> {
-  final _pin = TextEditingController();
-  String _error = '';
-
-  @override
-  void dispose() {
-    _pin.dispose();
-    super.dispose();
-  }
-
-  void _tryAdminLogin() {
-    if (verifyPin(_pin.text.trim())) {
-      widget.onAdminUnlocked();
-    } else {
-      setState(() => _error = 'PIN salah, coba lagi');
-    }
-  }
+// ---------------- SPLASH SCREEN ----------------
+// Tampil sebentar saat aplikasi dibuka, lalu langsung masuk katalog
+// sebagai tamu (pelanggan). Tanpa layar login — admin masuk lewat
+// Pengaturan → Masuk sebagai Admin (PIN 4 digit).
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // Persis mockup yang disetujui user (17 Nov 01:05 WIB):
-    // logo lengkap di atas, judul ACPM, kartu Login Admin, "atau",
-    // tombol Masuk sebagai Tamu, catatan kecil di bawah kartu.
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Center(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 40),
               Image.asset(
                 'assets/logo_full.png',
                 height: 150,
@@ -736,108 +699,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               const SizedBox(height: 24),
               const Text(
                 'ACPM',
-                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 64,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF0B3D66),
                 ),
               ),
-              const SizedBox(height: 32),
-              Card(
-                elevation: 4,
-                shadowColor: Colors.black26,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Login Admin',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0B3D66),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: _pin,
-                        keyboardType: TextInputType.number,
-                        obscureText: true,
-                        maxLength: 4,
-                        decoration: InputDecoration(
-                          labelText: 'Masukkan PIN Admin',
-                          prefixIcon: const Icon(Icons.lock),
-                          filled: true,
-                          fillColor: Colors.grey.shade100,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          counterText: '',
-                        ),
-                        onSubmitted: (_) => _tryAdminLogin(),
-                      ),
-                      if (_error.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(_error, style: const TextStyle(color: Colors.red)),
-                      ],
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: _tryAdminLogin,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF0E6BA8),
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        child: const Text(
-                          'Masuk sebagai Admin',
-                          style: TextStyle(fontSize: 18),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'atau',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.grey),
-                      ),
-                      const SizedBox(height: 16),
-                      OutlinedButton(
-                        onPressed: widget.onGuest,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF0E6BA8),
-                          side: const BorderSide(
-                            color: Color(0xFF0E6BA8),
-                            width: 1.5,
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        child: const Text(
-                          'Masuk sebagai Tamu',
-                          style: TextStyle(fontSize: 18),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
               const Text(
-                'Tamu hanya bisa melihat katalog dan memesan. '
-                'Hanya admin yang bisa ubah harga, ubah gambar, '
-                'dan ubah nomor WhatsApp.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey, fontSize: 13),
+                'SPESIALIS DEPOT AIR MINUM',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 2,
+                  color: Color(0xFF0E6BA8),
+                ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 48),
+              const CircularProgressIndicator(color: Color(0xFF0E6BA8)),
             ],
           ),
         ),

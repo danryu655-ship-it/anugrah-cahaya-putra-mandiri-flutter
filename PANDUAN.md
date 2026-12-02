@@ -47,21 +47,25 @@ Rias — jangan rebuild dulu sebelum penyebabnya jelas.
 
 ---
 
-## 2. Buka pertama kali — Login Admin / Tamu
+## 2. Buka pertama kali — langsung masuk katalog
 
-Setiap kali aplikasi dibuka, muncul layar login:
+Setiap kali aplikasi dibuka, tampil splash screen (logo ACPM) sebentar,
+lalu langsung masuk ke katalog sebagai tamu — **tidak ada lagi layar
+login di awal**. Tamu hanya bisa melihat katalog dan memesan; tidak ada
+tombol edit sama sekali.
 
-- **Masuk sebagai Admin** — isi PIN Admin 4 digit (PIN yang sudah kamu
-  tentukan), lalu ketuk tombolnya. Kalau salah, muncul "PIN salah, coba lagi".
-- **Masuk sebagai Tamu** — ketuk tombol di bawah kartu login. Tamu hanya
-  bisa melihat katalog dan memesan; tidak ada tombol edit sama sekali.
+Masuk Mode Admin (hanya pemilik):
+
+- Buka **Pengaturan** (ikon gerigi) → **Masuk sebagai Admin** → isi PIN
+  Admin 4 digit. Kalau salah, muncul "PIN salah".
+- Yang bisa dilakukan admin: ubah harga, ubah gambar produk, ubah nomor WA
+  (lihat bagian 6).
 
 Aturan Mode Admin:
 
-- Mode Admin hanya berlaku **sampai aplikasi ditutup**. Buka lagi = login lagi.
+- Mode Admin hanya berlaku **sampai aplikasi ditutup**. Buka lagi = masuk
+  katalog sebagai tamu lagi; admin lewat Pengaturan.
 - PIN Admin jangan dibagikan ke pelanggan.
-- Yang bisa dilakukan admin: ubah harga, ubah gambar produk, ubah nomor WA
-  (lihat bagian 6).
 
 ---
 
@@ -248,7 +252,7 @@ jalan penuh dengan data lokal.
 | Keluar dari admin | Pengaturan → Keluar dari Mode Admin |
 | Kembalikan semua harga | Mode Admin → Pengaturan → Reset Semua Harga ke Harga Web |
 
-**Versi panduan ini:** ACPM v1.0.0+9 (2 Des 2026).
+**Versi panduan ini:** ACPM v1.0.0+10 (2 Des 2026).
 Repo: https://github.com/danryu655-ship-it/anugrah-cahaya-putra-mandiri-flutter
 
 **Penting — update tanpa uninstall (mulai v1.0.0+9 rebuild 2 Des):** APK
