@@ -226,7 +226,11 @@ Supabase. Login pemilik di dashboard itu
   pesan gagalnya membedakan penyebabnya: koneksi terlalu lambat,
   server tidak ditemukan (kemungkinan diblokir jaringan — coba WiFi
   lain/hotspot atau ubah DNS HP ke 1.1.1.1), atau data tidak bisa
-  dibaca. Bila gagal, katalog lama tetap dipakai.
+  dibaca. Sejak v1.0.0+13 aplikasi memanggil Supabase lewat relay
+  Cloudflare Worker gratis (acpm-supabase-relay.danryu655.workers.dev,
+  kode di cloudflare/acpm-relay.js) karena jaringan Indonesia sering
+  memblokir *.supabase.co di DNS; bila relay tidak terjangkau, aplikasi
+  otomatis coba langsung ke Supabase. Bila gagal, katalog lama tetap dipakai.
   Catatan: bila di HP ini ada harga lokal yang diubah (override) dan
   pemilik belum login di HP itu, harga lokal itu tetap menang atas
   harga web — sinkron akan menyebutkannya di pesan hasil.
@@ -268,7 +272,7 @@ jalan penuh dengan data lokal.
 | Kembalikan semua harga | Mode Admin → Pengaturan → Reset Semua Harga ke Harga Web |
 | Sinkron katalog dari web sekarang | Pengaturan → Sinkronisasi → Sinkronkan Sekarang |
 
-**Versi panduan ini:** ACPM v1.0.0+12 (2 Des 2026).
+**Versi panduan ini:** ACPM v1.0.0+13 (3 Des 2026).
 Repo: https://github.com/danryu655-ship-it/anugrah-cahaya-putra-mandiri-flutter
 
 **Penting — update tanpa uninstall (mulai v1.0.0+9 rebuild 2 Des):** APK

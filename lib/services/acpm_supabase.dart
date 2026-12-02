@@ -7,6 +7,12 @@
 // pernah hanya 5,86 KB/s sehingga 10 detik tidak cukup — dan kegagalan
 // dibedakan jenisnya lewat RemoteFetchFailure, supaya tombol Sinkron bisa
 // memberitahu apakah masalahnya koneksi lambat atau server diblokir.
+//
+// v1.0.0+13: semua panggilan Supabase lewat relay Cloudflare Worker
+// dulu (https://acpm-supabase-relay.danryu655.workers.dev) — HP di jaringan
+// Indonesia sering tidak bisa resolve *.supabase.co (filter DNS ISP),
+// padahal Chrome di HP yang sama bisa (secure DNS). Bila relay tidak
+// terjangkau, coba langsung ke Supabase sebagai cadangan.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -14,6 +20,11 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../data/products.dart';
+
+/// Alamat relay Supabase (Cloudflare Worker gratis, akun danryu655).
+/// Dipakai sebagai jalur utama; jalur langsung ke Supabase jadi cadangan.
+const supabaseRelayUrl =
+    'https://acpm-supabase-relay.danryu655.workers.dev';
 
 /// Batas tunggu satu permintaan ke Supabase (30 detik sejak v1.0.0+12).
 const remoteTimeout = Duration(seconds: 30);
@@ -86,17 +97,68 @@ Map<String, String> get _headers => {
   'Accept': 'application/json',
 };
 
+/// GET satu path Supabase lewat relay dulu, lalu langsung bila relay tidak
+/// terjangkau. Mengembalikan respons apa pun statusnya (pemanggil yang
+/// menilai status); melempar RemoteFetchFailure bila kedua jalur gagal.
+/// Jalur kedua hanya dicoba bila jalur pertama gagal "tidak terjangkau"
+/// (gagal DNS yang cepat) — bila lambat, jangan buang 30 detik lagi.
+Future<http.Response> _getRemote(String path) async {
+  final attempts = <String>[
+    '$supabaseRelayUrl$path',
+    '$supabaseUrl$path',
+  ];
+  RemoteFetchFailure? lastFailure;
+  for (var i = 0; i < attempts.length; i++) {
+    try {
+      return await http
+          .get(Uri.parse(attempts[i]), headers: _headers)
+          .timeout(remoteTimeout);
+    } catch (e) {
+      lastFailure = _classifyFailure(e);
+      if (lastFailure.kind != RemoteFailureKind.unreachable) break;
+    }
+  }
+  throw lastFailure!;
+}
+
+/// PATCH satu path Supabase lewat relay dulu, lalu langsung bila relay
+/// tidak terjangkau. Mengembalikan true bila server menjawab 200/204.
+Future<bool> _patchRemote(String path, Map<String, dynamic> body) async {
+  final attempts = <String>[
+    '$supabaseRelayUrl$path',
+    '$supabaseUrl$path',
+  ];
+  for (var i = 0; i < attempts.length; i++) {
+    try {
+      final res = await http
+          .patch(
+            Uri.parse(attempts[i]),
+            headers: {
+              ..._headers,
+              'Content-Type': 'application/json',
+              'Prefer': 'return=minimal',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(remoteTimeout);
+      return res.statusCode == 200 || res.statusCode == 204;
+    } catch (e) {
+      final failure = _classifyFailure(e);
+      if (failure.kind == RemoteFailureKind.unreachable && i == 0) {
+        continue;
+      }
+      return false;
+    }
+  }
+  return false;
+}
+
 Future<List<Product>?> fetchRemoteProducts() async {
   if (!supabaseConfigured) return null;
   try {
-    final res = await http
-        .get(
-          Uri.parse(
-            '$supabaseUrl/rest/v1/acpm_products?select=*&order=sort_order',
-          ),
-          headers: _headers,
-        )
-        .timeout(remoteTimeout);
+    final res = await _getRemote(
+      '/rest/v1/acpm_products?select=*&order=sort_order',
+    );
     if (res.statusCode != 200) {
       throw const RemoteFetchFailure(RemoteFailureKind.badResponse);
     }
@@ -123,22 +185,10 @@ Future<List<Product>?> fetchRemoteProducts() async {
 /// di HP admin itu sendiri.
 Future<bool> updateRemotePrice(String productId, double? price) async {
   if (!supabaseConfigured) return false;
-  try {
-    final res = await http
-        .patch(
-          Uri.parse('$supabaseUrl/rest/v1/acpm_products?id=eq.$productId'),
-          headers: {
-            ..._headers,
-            'Content-Type': 'application/json',
-            'Prefer': 'return=minimal',
-          },
-          body: jsonEncode({'price': price}),
-        )
-        .timeout(remoteTimeout);
-    return res.statusCode == 200 || res.statusCode == 204;
-  } catch (_) {
-    return false;
-  }
+  return _patchRemote(
+    '/rest/v1/acpm_products?id=eq.$productId',
+    {'price': price},
+  );
 }
 
 /// Kirim perubahan gambar admin ke Supabase (PATCH image_url).
@@ -148,35 +198,18 @@ Future<bool> updateRemotePrice(String productId, double? price) async {
 /// sampai login admin Supabase Auth ditambahkan.
 Future<bool> updateRemoteImage(String productId, String imageUrl) async {
   if (!supabaseConfigured) return false;
-  try {
-    final res = await http
-        .patch(
-          Uri.parse('$supabaseUrl/rest/v1/acpm_products?id=eq.$productId'),
-          headers: {
-            ..._headers,
-            'Content-Type': 'application/json',
-            'Prefer': 'return=minimal',
-          },
-          body: jsonEncode({'image_url': imageUrl}),
-        )
-        .timeout(remoteTimeout);
-    return res.statusCode == 200 || res.statusCode == 204;
-  } catch (_) {
-    return false;
-  }
+  return _patchRemote(
+    '/rest/v1/acpm_products?id=eq.$productId',
+    {'image_url': imageUrl},
+  );
 }
 
 Future<List<ServiceItem>?> fetchRemoteServices() async {
   if (!supabaseConfigured) return null;
   try {
-    final res = await http
-        .get(
-          Uri.parse(
-            '$supabaseUrl/rest/v1/acpm_services?select=*&order=sort_order',
-          ),
-          headers: _headers,
-        )
-        .timeout(remoteTimeout);
+    final res = await _getRemote(
+      '/rest/v1/acpm_services?select=*&order=sort_order',
+    );
     if (res.statusCode != 200) {
       throw const RemoteFetchFailure(RemoteFailureKind.badResponse);
     }

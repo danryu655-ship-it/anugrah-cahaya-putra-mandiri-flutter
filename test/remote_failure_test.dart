@@ -6,6 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:anugrah_cahaya/services/acpm_supabase.dart';
 
 void main() {
+  test('relay Supabase terkonfigurasi ke workers.dev', () {
+    expect(supabaseRelayUrl, startsWith('https://'));
+    expect(supabaseRelayUrl, contains('workers.dev'));
+    expect(supabaseRelayUrl, contains('acpm-supabase-relay'));
+  });
+
   test('pesan lambat menyebut 30 detik dan WiFi', () {
     final msg = remoteFailureMessage(RemoteFailureKind.slow);
     expect(msg, contains('Gagal terhubung ke Supabase'));
