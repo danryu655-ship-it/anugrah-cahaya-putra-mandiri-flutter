@@ -50,3 +50,5 @@ app.*.map.json
 # ACPM release signing — kunci tetap, JANGAN di-commit
 /android/acpm-release.keystore
 /android/key.properties
+
+/android/build/
