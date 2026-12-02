@@ -190,7 +190,7 @@ void main() {
     );
   });
 
-  Future<SupabaseOwnerService> _signedInService({
+  Future<SupabaseOwnerService> signedInService({
     required int patchStatus,
     void Function(String body)? onPatch,
   }) async {
@@ -212,7 +212,7 @@ void main() {
 
   test('updateProductPrice PATCH harga sebagai pemilik', () async {
     String? body;
-    final svc = await _signedInService(
+    final svc = await signedInService(
       patchStatus: 204,
       onPatch: (b) => body = b,
     );
@@ -222,7 +222,7 @@ void main() {
 
   test('updateProductPrice null = Hubungi Kami', () async {
     String? body;
-    final svc = await _signedInService(
+    final svc = await signedInService(
       patchStatus: 204,
       onPatch: (b) => body = b,
     );
@@ -231,13 +231,13 @@ void main() {
   });
 
   test('updateProductPrice gagal 403 -> false', () async {
-    final svc = await _signedInService(patchStatus: 403);
+    final svc = await signedInService(patchStatus: 403);
     expect(await svc.updateProductPrice('karbon-filter', 70000), isFalse);
   });
 
   test('updateProductImageUrl PATCH image_url sebagai pemilik', () async {
     String? body;
-    final svc = await _signedInService(
+    final svc = await signedInService(
       patchStatus: 200,
       onPatch: (b) => body = b,
     );

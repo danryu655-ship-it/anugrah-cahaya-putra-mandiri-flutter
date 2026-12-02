@@ -197,7 +197,8 @@ class SupabaseOwnerService {
   Future<bool> updateProductPrice(String productId, double? price) async {
     try {
       final token = await validAccessToken();
-      return _patchProduct(token, productId, {'price': price});
+      final ok = await _patchProduct(token, productId, {'price': price});
+      return ok;
     } on OwnerAuthError {
       return false;
     } catch (_) {
@@ -211,7 +212,8 @@ class SupabaseOwnerService {
   Future<bool> updateProductImageUrl(String productId, String url) async {
     try {
       final token = await validAccessToken();
-      return _patchProduct(token, productId, {'image_url': url});
+      final ok = await _patchProduct(token, productId, {'image_url': url});
+      return ok;
     } on OwnerAuthError {
       return false;
     } catch (_) {
