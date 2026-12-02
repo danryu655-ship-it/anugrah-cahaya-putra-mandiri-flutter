@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Izin internet WAJIB di manifest main (bukan cuma debug): tanpa ini,
+         proses aplikasi ditolak sistem saat resolve DNS — semua panggilan
+         Supabase/relay gagal 'Failed host lookup (errno = 7)' di HP,
+         padahal Chrome di HP yang sama bisa. Ditemukan 3 Des 02:16 WIB. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="ACPM"
         android:name="${applicationName}"

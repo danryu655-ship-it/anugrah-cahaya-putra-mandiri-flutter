@@ -298,7 +298,7 @@ jalan penuh dengan data lokal.
 | Kembalikan semua harga | Mode Admin → Pengaturan → Reset Semua Harga ke Harga Web |
 | Sinkron katalog dari web sekarang | Pengaturan → Sinkronisasi → Sinkronkan Sekarang |
 
-**Versi panduan ini:** ACPM v1.0.0+18 (3 Des 2026) — detail error login kini menampilkan KEDUA jalur (relay dulu, lalu langsung), supaya jelas jalur mana yang gagal dan kenapa.
+**Versi panduan ini:** ACPM v1.0.0+19 (3 Des 2026) — **PENYEBAB UTAMA sinkron/login selalu gagal akhirnya ketemu: izin INTERNET tidak ada di `android/app/src/main/AndroidManifest.xml`** (hanya ada di manifest debug). Tanpa izin itu sistem menolak resolve DNS aplikasi (errno 7) untuk SEMUA domain — relay maupun Supabase langsung. Sudah ditambahkan, jadi semua jaringan aplikasi harusnya jalan sekarang.
 Repo: https://github.com/danryu655-ship-it/anugrah-cahaya-putra-mandiri-flutter
 
 **Penting — update tanpa uninstall (mulai v1.0.0+9 rebuild 2 Des):** APK
