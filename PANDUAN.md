@@ -193,6 +193,33 @@ dari Supabase bila ada koneksi (proyek `ipktwifbornanhrntvlb`, tabel
 `acpm_products` + `acpm_services`). Harga dan foto yang diubah lewat
 dashboard Supabase terlihat di semua HP pelanggan.
 
+### Web dashboard admin (sinkron dengan APK)
+
+Selain aplikasi, ada **web dashboard admin ACPM** (halaman web terpisah)
+yang memakai Supabase yang sama. Login pemilik di dashboard itu
+(email `danryu655@gmail.com` + password pemilik), lalu:
+
+- Ubah harga atau gambar produk dari dashboard → tersimpan ke Supabase →
+  APK pelanggan melihat perubahan itu saat aplikasi dibuka kembali (atau
+  saat aplikasi kembali dari latar).
+- Import/Export CSV tersedia di dashboard, beserta contoh CSV yang bisa
+  diunduh dan diisi ulang.
+- Upload foto dari dashboard masuk ke bucket `acpm-images` yang sama
+  dengan upload dari aplikasi.
+
+### Sinkron dua arah
+
+- **Web → APK:** perubahan dari dashboard tampil di APK saat dibuka
+  kembali / kembali dari latar (aplikasi memuat ulang katalog).
+- **APK → Web:** bila di aplikasi sudah login sebagai pemilik, perubahan
+  harga dan URL gambar dari aplikasi ikut tersimpan ke Supabase, jadi
+  tampil juga di dashboard dan di semua HP pelanggan. Bila belum login
+  pemilik, perubahan di aplikasi hanya berlaku di HP itu.
+- **Bila bentrok** (harga/gambar diubah di web padahal di HP ini ada
+  perubahan lokal yang beda), nilai dari Supabase (web) yang menang —
+  kecuali foto galeri lokal (`file:...`) yang hanya ada di HP itu dan
+  selalu dipertahankan.
+
 Untuk upload foto dari aplikasi, siapkan bucket + akun pemilik seperti di
 bagian "Upload foto" di atas. Upload memakai login pemilik (role
 `authenticated`); tamu/pelanggan hanya bisa membaca, tidak bisa mengunggah.
@@ -215,5 +242,5 @@ jalan penuh dengan data lokal.
 | Keluar dari admin | Pengaturan → Keluar dari Mode Admin |
 | Kembalikan semua harga | Mode Admin → Pengaturan → Reset Semua Harga ke Harga Web |
 
-**Versi panduan ini:** ACPM v1.0.0+8 (2 Des 2026).
+**Versi panduan ini:** ACPM v1.0.0+9 (2 Des 2026).
 Repo: https://github.com/danryu655-ship-it/anugrah-cahaya-putra-mandiri-flutter

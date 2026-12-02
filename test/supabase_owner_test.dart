@@ -189,4 +189,65 @@ void main() {
       ),
     );
   });
+
+  Future<SupabaseOwnerService> _signedInService({
+    required int patchStatus,
+    void Function(String body)? onPatch,
+  }) async {
+    final store = MemoryOwnerTokenStore();
+    final expiry = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
+    await store.write('acpm_owner_access_token', 'access-123');
+    await store.write('acpm_owner_refresh_token', 'refresh-123');
+    await store.write('acpm_owner_token_expiry', expiry.toString());
+    await store.write('acpm_owner_email', 'danryu655@gmail.com');
+    final client = MockClient((http.Request req) async {
+      if (req.url.toString().contains('/rest/v1/acpm_products')) {
+        onPatch?.call(req.body);
+        return http.Response('', patchStatus);
+      }
+      return http.Response('not found', 404);
+    });
+    return SupabaseOwnerService(client: client, store: store);
+  }
+
+  test('updateProductPrice PATCH harga sebagai pemilik', () async {
+    String? body;
+    final svc = await _signedInService(
+      patchStatus: 204,
+      onPatch: (b) => body = b,
+    );
+    expect(await svc.updateProductPrice('karbon-filter', 70000), isTrue);
+    expect(jsonDecode(body!)['price'], 70000);
+  });
+
+  test('updateProductPrice null = Hubungi Kami', () async {
+    String? body;
+    final svc = await _signedInService(
+      patchStatus: 204,
+      onPatch: (b) => body = b,
+    );
+    expect(await svc.updateProductPrice('paket-ro', null), isTrue);
+    expect(jsonDecode(body!)['price'], isNull);
+  });
+
+  test('updateProductPrice gagal 403 -> false', () async {
+    final svc = await _signedInService(patchStatus: 403);
+    expect(await svc.updateProductPrice('karbon-filter', 70000), isFalse);
+  });
+
+  test('updateProductImageUrl PATCH image_url sebagai pemilik', () async {
+    String? body;
+    final svc = await _signedInService(
+      patchStatus: 200,
+      onPatch: (b) => body = b,
+    );
+    expect(
+      await svc.updateProductImageUrl(
+        'karbon-filter',
+        'https://contoh.com/foto.jpg',
+      ),
+      isTrue,
+    );
+    expect(jsonDecode(body!)['image_url'], 'https://contoh.com/foto.jpg');
+  });
 }

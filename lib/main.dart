@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'data/products.dart';
 import 'services/acpm_supabase.dart';
 import 'services/admin_auth.dart';
+import 'services/override_sync.dart';
 import 'services/product_images.dart';
 import 'services/supabase_owner.dart';
 
@@ -149,7 +150,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int _tab = 0;
   List<CartItem> _cart = [];
   Map<String, double?> _overrides = {};
@@ -173,6 +174,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
     _loadRemote();
     _owner.storedEmail().then((e) {
@@ -180,16 +182,46 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Kembali dari latar: muat ulang katalog supaya harga/gambar yang
+  // diubah dari web dashboard langsung terlihat tanpa restart aplikasi.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _loadRemote();
+  }
+
   // Muat dari Supabase bila dikonfigurasi; gagal/offline = tetap data lokal.
+  // Bila HP ini login sebagai pemilik, override lokal yang berbeda dari
+  // Supabase dihapus (web yang menang — Supabase sumber kebenaran).
   Future<void> _loadRemote() async {
     final remoteProducts = await fetchRemoteProducts();
     final remoteServices = await fetchRemoteServices();
     if (!mounted) return;
     if (remoteProducts != null || remoteServices != null) {
+      final ownerLoggedIn = await _owner.hasSession;
+      if (!mounted) return;
       setState(() {
-        if (remoteProducts != null) _catalog = remoteProducts;
+        if (remoteProducts != null) {
+          _catalog = remoteProducts;
+          if (ownerLoggedIn) {
+            _overrides = reconcilePriceOverrides(_overrides, remoteProducts);
+            _imageOverrides = reconcileImageOverrides(
+              _imageOverrides,
+              remoteProducts,
+            );
+          }
+        }
         if (remoteServices != null) _serviceList = remoteServices;
       });
+      if (ownerLoggedIn && remoteProducts != null) {
+        _saveOverrides();
+        _saveImageOverrides();
+      }
     }
   }
 
@@ -249,19 +281,62 @@ class _HomePageState extends State<HomePage> {
 
   // Admin: ganti gambar produk. [value] = path file galeri ('file:...'),
   // URL gambar, atau path aset kategori. null = hapus override (kembali
-  // ke gambar bawaan / foto Supabase). Foto galeri hanya tersimpan di
-  // HP ini, tidak dikirim ke mana pun.
-  void _setImageOverride(String productId, String? value) {
+  // ke gambar bawaan / foto Supabase). Foto galeri dan gambar aset hanya
+  // tersimpan di HP ini. URL http yang ditempel DIIKUTKAN ke Supabase
+  // bila pemilik sudah login, supaya semua pelanggan melihatnya.
+  Future<void> _setImageOverride(String productId, String? value) async {
+    final trimmed = value?.trim();
     setState(() {
-      if (value == null || value.trim().isEmpty) {
+      if (trimmed == null || trimmed.isEmpty) {
         _imageOverrides.remove(productId);
       } else {
-        _imageOverrides[productId] = value.trim();
+        _imageOverrides[productId] = trimmed;
       }
     });
     _saveImageOverrides();
-    // Sengaja tidak dikirim ke Supabase: key di aplikasi itu read-only.
-    // Gambar di Supabase (image_url) diubah pemilik lewat dashboard.
+    if (trimmed != null && trimmed.startsWith('http') && _ownerEmail != null) {
+      final ok = await _owner.updateProductImageUrl(productId, trimmed);
+      if (!mounted) return;
+      if (ok) {
+        setState(() {
+          _imageOverrides.remove(productId);
+          _catalog = _catalog
+              .map(
+                (e) => e.id == productId
+                    ? Product(
+                        id: e.id,
+                        name: e.name,
+                        category: e.category,
+                        price: e.price,
+                        unitNote: e.unitNote,
+                        badge: e.badge,
+                        description: e.description,
+                        specs: e.specs,
+                        warranty: e.warranty,
+                        imageUrl: trimmed,
+                      )
+                    : e,
+              )
+              .toList();
+        });
+        _saveImageOverrides();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Gambar tersimpan di Supabase — semua pelanggan melihatnya.',
+            ),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Gambar hanya berubah di HP ini (gagal menyimpan ke Supabase).',
+            ),
+          ),
+        );
+      }
+    }
   }
 
   // Login pemilik Supabase. Mengembalikan null bila berhasil, atau pesan
@@ -270,6 +345,9 @@ class _HomePageState extends State<HomePage> {
     try {
       await _owner.signIn(email, password);
       if (mounted) setState(() => _ownerEmail = email.trim());
+      // Baru login sebagai pemilik: muat ulang + rekonsiliasi supaya
+      // harga/gambar dari web langsung berlaku di HP ini.
+      _loadRemote();
       return null;
     } on OwnerAuthError catch (e) {
       return e.message;
@@ -387,15 +465,56 @@ class _HomePageState extends State<HomePage> {
     _saveCart();
   }
 
-  // Harga admin HANYA tersimpan di HP ini (lokal). Sengaja tidak dikirim
-  // ke Supabase: key di aplikasi itu read-only (anon hanya boleh baca),
-  // supaya tamu/pelanggan tidak bisa mengubah harga lewat API.
-  // Harga yang tampil ke semua pelanggan diubah pemilik lewat dashboard
-  // Supabase (login pemilik). Pelanggan tidak pernah sampai ke sini
+  // Harga admin: tersimpan lokal di HP ini, DAN dikirim ke Supabase bila
+  // pemilik sudah login (token owner), supaya harga baru tampil di semua
+  // HP pelanggan dan di web dashboard. Bila belum login pemilik, harga
+  // hanya berubah di HP ini. Pelanggan tidak pernah sampai ke sini
   // (tombol edit hanya ada untuk admin).
-  void _setPriceOverride(String productId, double? price) {
+  Future<void> _setPriceOverride(String productId, double? price) async {
     setState(() => _overrides[productId] = price);
     _saveOverrides();
+    if (_ownerEmail == null) return;
+    final ok = await _owner.updateProductPrice(productId, price);
+    if (!mounted) return;
+    if (ok) {
+      setState(() {
+        _overrides.remove(productId);
+        _catalog = _catalog
+            .map(
+              (e) => e.id == productId
+                  ? Product(
+                      id: e.id,
+                      name: e.name,
+                      category: e.category,
+                      price: price,
+                      unitNote: e.unitNote,
+                      badge: e.badge,
+                      description: e.description,
+                      specs: e.specs,
+                      warranty: e.warranty,
+                      imageUrl: e.imageUrl,
+                    )
+                  : e,
+            )
+            .toList();
+      });
+      _saveOverrides();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Harga tersimpan di Supabase — semua pelanggan melihat harga baru.',
+          ),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Harga hanya berubah di HP ini (gagal menyimpan ke Supabase).',
+          ),
+        ),
+      );
+    }
   }
 
   void _resetPriceOverride(String productId) {
@@ -1306,9 +1425,8 @@ class ProductDetailPage extends StatelessWidget {
       }
       onSetPrice(v);
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Harga diperbarui di HP ini.')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Harga diperbarui.')));
   }
 
   @override
@@ -2003,7 +2121,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Harga yang tampil ke semua pelanggan berasal dari Supabase — ubah lewat dashboard Supabase (login pemilik). Perubahan harga di aplikasi ini hanya berlaku di HP ini, dan tamu tidak bisa mengubah apa pun.',
+                'Harga yang tampil ke semua pelanggan berasal dari Supabase. Ubah harga lewat web dashboard admin atau dari aplikasi ini — bila sudah login sebagai pemilik, perubahan tersimpan ke Supabase dan tampil di semua HP pelanggan. Bila belum login pemilik, perubahan harga di aplikasi ini hanya berlaku di HP ini. Tamu tidak bisa mengubah apa pun.',
               ),
               const SizedBox(height: 8),
               SizedBox(

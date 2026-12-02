@@ -188,6 +188,42 @@ class SupabaseOwnerService {
     String productId,
     String url,
   ) async {
+    return _patchProduct(token, productId, {'image_url': url});
+  }
+
+  /// Ubah harga produk di Supabase (PATCH sebagai pemilik).
+  /// Mengembalikan false bila gagal — pemanggil tetap menyimpan harga
+  /// secara lokal di HP admin.
+  Future<bool> updateProductPrice(String productId, double? price) async {
+    try {
+      final token = await validAccessToken();
+      return _patchProduct(token, productId, {'price': price});
+    } on OwnerAuthError {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Ubah image_url produk di Supabase (PATCH sebagai pemilik).
+  /// Dipakai untuk URL yang ditempel (bukan upload file — itu jalurnya
+  /// uploadProductImage). Mengembalikan false bila gagal.
+  Future<bool> updateProductImageUrl(String productId, String url) async {
+    try {
+      final token = await validAccessToken();
+      return _patchProduct(token, productId, {'image_url': url});
+    } on OwnerAuthError {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _patchProduct(
+    String token,
+    String productId,
+    Map<String, dynamic> body,
+  ) async {
     try {
       final res = await _client
           .patch(
@@ -198,7 +234,7 @@ class SupabaseOwnerService {
               'Content-Type': 'application/json',
               'Prefer': 'return=minimal',
             },
-            body: jsonEncode({'image_url': url}),
+            body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 15));
       return res.statusCode == 200 || res.statusCode == 204;
