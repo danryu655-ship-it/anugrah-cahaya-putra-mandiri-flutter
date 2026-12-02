@@ -200,7 +200,10 @@ dashboard Supabase terlihat di semua HP pelanggan.
 ### Web dashboard admin (sinkron dengan APK)
 
 Selain aplikasi, ada **web dashboard admin ACPM** (halaman web terpisah)
-yang memakai Supabase yang sama. Login pemilik di dashboard itu
+yang memakai Supabase yang sama. Buka di browser biasa (Chrome di HP
+atau laptop) lewat https://danryu655-ship-it.github.io/anugrah-cahaya-putra-mandiri-flutter/dashboard.html
+— JANGAN dibuka dari panel Muse, karena panel itu memblokir koneksi ke
+Supabase. Login pemilik di dashboard itu
 (email `danryu655@gmail.com` + password pemilik), lalu:
 
 - Ubah harga atau gambar produk dari dashboard → tersimpan ke Supabase →
