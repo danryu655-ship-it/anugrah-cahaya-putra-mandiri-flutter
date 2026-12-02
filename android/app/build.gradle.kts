@@ -4,6 +4,20 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing: kunci TETAP di android/acpm-release.keystore, kata
+// sandi di android/key.properties (keduanya TIDAK di-commit ke git dan
+// tinggal di home yang persisten). Semua build release memakai tanda
+// tangan yang sama, jadi update APK bisa menimpa versi lama tanpa
+// uninstall. Sebelumnya release memakai debug key yang dibuat otomatis
+// di /root/.android — hilang setiap VM diganti, tanda tangan berubah,
+// dan Android menolak update ("package conflicts with an existing
+// package"). Tanpa key.properties, fallback ke debug key.
+val keystoreProperties = java.util.Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace = "com.danryu.anugrah_cahaya"
     compileSdk = flutter.compileSdkVersion
@@ -35,11 +49,22 @@ android {
         checkReleaseBuilds = false
     }
 
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties["keyAlias"] as String?
+            keyPassword = keystoreProperties["keyPassword"] as String?
+            storeFile = keystoreProperties["storeFile"]?.let { file(it) }
+            storePassword = keystoreProperties["storePassword"] as String?
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

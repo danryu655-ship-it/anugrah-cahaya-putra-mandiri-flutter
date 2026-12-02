@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# ACPM release signing — kunci tetap, JANGAN di-commit
+/android/acpm-release.keystore
+/android/key.properties
