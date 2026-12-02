@@ -357,6 +357,18 @@ body.role-user .admin-only{display:none!important}
 .reset-row{display:flex;gap:8px}
 .reset-row input{flex:1;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:9px 11px;font-size:12.5px;min-width:0;font-family:inherit}
 
+/* ===== TAB PANELS — satu bagian tampil dalam satu waktu ===== */
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+@media (prefers-reduced-motion: no-preference){
+  .tab-panel.active{animation:tabIn .18s ease}
+  @keyframes tabIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
+.tab-panel>.sec-head:first-child,.tab-panel>.pipeline-head:first-child{margin-top:6px}
+.tab-panel .standalone-card{margin-top:6px}
+.empty-panel-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:20px;box-shadow:var(--shadow-sm)}
+/* Mobile tab strip — semua menu bisa dijangkau di HP (sidebar disembunyikan) */
+.mobile-tabs{display:none}
 .foot-note{margin-top:22px;font-size:12px;color:var(--muted);text-align:center;font-weight:500}
 .toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,80px);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:12px;font-size:13.5px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:.3s;z-index:50;max-width:92vw;text-align:center;opacity:0;visibility:hidden;pointer-events:none}
 .toast.show{transform:translate(-50%,0);opacity:1;visibility:visible}
@@ -375,6 +387,9 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
 }
 @media (max-width:820px){
   .sidebar{display:none}
+  .mobile-tabs{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
+  .mobile-tabs button{border:1.5px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:99px;padding:7px 13px;font-size:12.5px;font-weight:700;cursor:pointer;min-height:36px;font-family:inherit}
+  .mobile-tabs button.active{background:var(--teal);border-color:var(--teal);color:#fff}
   .main{padding:18px 16px 96px}
   .topbar h1{font-size:22px}
   .search input{width:110px}
@@ -443,20 +458,20 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
     </div>
     <nav class="nav" id="sideNav">
       <div class="nav-label">Menu Utama</div>
-      <a href="#" class="active"><span class="ico">▦</span> Ringkasan</a>
-      <a href="#pipeline"><span class="ico">🧾</span> Pesanan</a>
-      <a href="#stok"><span class="ico">🫗</span> Stok Galon</a>
-      <a href="#antar"><span class="ico">🛵</span> Pengantaran</a>
-      <a href="#terbaru"><span class="ico">👥</span> Pelanggan</a>
+      <a href="#ringkasan" data-tab="ringkasan" class="active"><span class="ico">▦</span> Ringkasan</a>
+      <a href="#pesanan" data-tab="pesanan"><span class="ico">🧾</span> Pesanan</a>
+      <a href="#stok" data-tab="stok"><span class="ico">🫗</span> Stok Galon</a>
+      <a href="#pengantaran" data-tab="pengantaran"><span class="ico">🛵</span> Pengantaran</a>
+      <a href="#pelanggan" data-tab="pelanggan"><span class="ico">👥</span> Pelanggan</a>
       <div class="nav-label">Kelola</div>
-      <a href="#produk"><span class="ico">✏️</span> Kelola Produk</a>
-      <a href="#jasa"><span class="ico">🧰</span> Jasa &amp; Layanan</a>
-      <a href="#pengguna" class="admin-only"><span class="ico">👤</span> Pengguna</a>
-      <a href="#impor" class="admin-only"><span class="ico">📥</span> Impor &amp; Ekspor</a>
-      <a href="#pengaturan" class="admin-only"><span class="ico">📱</span> Telepon &amp; WA</a>
-      <a href="#"><span class="ico">💰</span> Keuangan</a>
-      <a href="#"><span class="ico">📊</span> Laporan</a>
-      <a href="#"><span class="ico">⚙️</span> Pengaturan</a>
+      <a href="#produk" data-tab="produk"><span class="ico">✏️</span> Kelola Produk</a>
+      <a href="#jasa" data-tab="jasa"><span class="ico">🧰</span> Jasa &amp; Layanan</a>
+      <a href="#pengguna" data-tab="pengguna" class="admin-only"><span class="ico">👤</span> Pengguna</a>
+      <a href="#impor" data-tab="impor" class="admin-only"><span class="ico">📥</span> Impor &amp; Ekspor</a>
+      <a href="#telepon" data-tab="telepon" class="admin-only"><span class="ico">📱</span> Telepon &amp; WA</a>
+      <a href="#keuangan" data-tab="keuangan"><span class="ico">💰</span> Keuangan</a>
+      <a href="#laporan" data-tab="laporan"><span class="ico">📊</span> Laporan</a>
+      <a href="#pengaturan-umum" data-tab="pengaturan-umum"><span class="ico">⚙️</span> Pengaturan</a>
     </nav>
     <div class="side-card">
       <b>💧 Mesin RO perlu servis</b>
@@ -474,8 +489,8 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
   <main class="main">
     <div class="topbar">
       <div>
-        <h1>Ringkasan Hari Ini</h1>
-        <div class="sub">Rabu, 2 Desember 2026 · Depot buka 07.00–21.00 WIB · Panel admin untuk mengedit katalog &amp; info depot</div>
+        <h1 id="pageTitle">Ringkasan Hari Ini</h1>
+        <div class="sub" id="pageSub">Rabu, 2 Desember 2026 · Depot buka 07.00–21.00 WIB · Panel admin untuk mengedit katalog &amp; info depot</div>
       </div>
       <div class="top-actions">
         <button class="icon-btn" onclick="toast('Belum ada notifikasi baru')" aria-label="Notifikasi">🔔</button>
@@ -483,6 +498,25 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
       </div>
     </div>
 
+    <!-- Strip tab untuk HP — semua menu, pindah tab (bukan scroll ke bawah) -->
+    <div class="mobile-tabs" id="mobileTabs" role="tablist" aria-label="Menu dashboard">
+      <button type="button" data-tab="ringkasan" class="active">▦ Ringkasan</button>
+      <button type="button" data-tab="pesanan">🧾 Pesanan</button>
+      <button type="button" data-tab="stok">🫗 Stok Galon</button>
+      <button type="button" data-tab="pengantaran">🛵 Pengantaran</button>
+      <button type="button" data-tab="pelanggan">👥 Pelanggan</button>
+      <button type="button" data-tab="produk">✏️ Produk</button>
+      <button type="button" data-tab="jasa">🧰 Jasa</button>
+      <button type="button" data-tab="pengguna" class="admin-only">👤 Pengguna</button>
+      <button type="button" data-tab="impor" class="admin-only">📥 Impor &amp; Ekspor</button>
+      <button type="button" data-tab="telepon" class="admin-only">📱 Telepon &amp; WA</button>
+      <button type="button" data-tab="keuangan">💰 Keuangan</button>
+      <button type="button" data-tab="laporan">📊 Laporan</button>
+      <button type="button" data-tab="pengaturan-umum">⚙️ Pengaturan</button>
+    </div>
+
+    <!-- ===== TAB: RINGKASAN ===== -->
+    <div class="tab-panel active" data-panel="ringkasan" role="tabpanel">
     <!-- KONEKSI SUPABASE + LOGIN PEMILIK -->
     <div class="auth-panel" id="authPanel">
       <div>
@@ -551,15 +585,20 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
       </div>
     </section>
 
-    <!-- PIPELINE -->
+    </div><!-- /tab ringkasan -->
+
+    <!-- ===== TAB: PESANAN ===== -->
+    <div class="tab-panel" data-panel="pesanan" role="tabpanel">
     <div class="pipeline-head" id="pipeline">
       <div><h2>Pipeline Pesanan</h2><p>Pesanan yang masuk akan tampil di sini tahap demi tahap — dari masuk sampai terkirim.</p></div>
     </div>
     <section class="card">
       <div class="empty-state"><span class="big">🧾</span>Belum ada pesanan — bagian pesanan belum digunakan.</div>
     </section>
+    </div><!-- /tab pesanan -->
 
-    <!-- ============ KELOLA PRODUK (EDIT) ============ -->
+    <!-- ===== TAB: KELOLA PRODUK ===== -->
+    <div class="tab-panel" data-panel="produk" role="tabpanel">
     <div class="sec-head" id="produk">
       <div>
         <h2>✏️ Kelola Produk &amp; Harga</h2>
@@ -574,8 +613,10 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
       <span class="role-chip apk">📱 APK pelanggan menampilkan katalog yang sama dari Supabase</span>
     </div>
     <section class="prod-grid" id="prodGrid"></section>
+    </div><!-- /tab produk -->
 
-    <!-- ============ JASA & LAYANAN ============ -->
+    <!-- ===== TAB: JASA & LAYANAN ===== -->
+    <div class="tab-panel" data-panel="jasa" role="tabpanel">
     <div class="sec-head" id="jasa">
       <div>
         <h2>🧰 Jasa &amp; Layanan</h2>
@@ -586,8 +627,10 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
       </div>
     </div>
     <section class="card"><div id="svcList"><div style="text-align:center;color:var(--muted);font-weight:600;padding:18px">Memuat jasa dari Supabase…</div></div></section>
+    </div><!-- /tab jasa -->
 
-    <!-- ============ PENGGUNA (ADMIN SAJA) ============ -->
+    <!-- ===== TAB: PENGGUNA (ADMIN SAJA) ===== -->
+    <div class="tab-panel admin-only" data-panel="pengguna" role="tabpanel">
     <div class="sec-head admin-only" id="pengguna">
       <div>
         <h2>👤 Pengguna Dashboard</h2>
@@ -628,7 +671,10 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
       </div>
     </section>
 
-    <!-- ============ IMPORT & EXPORT CSV ============ -->
+    </div><!-- /tab pengguna -->
+
+    <!-- ===== TAB: IMPOR & EKSPOR (ADMIN SAJA) ===== -->
+    <div class="tab-panel admin-only" data-panel="impor" role="tabpanel">
     <div class="sec-head admin-only" id="impor">
       <div>
         <h2>📥 Import &amp; Export CSV</h2>
@@ -658,7 +704,10 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
       </div>
     </section>
 
-    <!-- ============ PENGATURAN KONTAK + PRATINJAU APK ============ -->
+    </div><!-- /tab impor -->
+
+    <!-- ===== TAB: TELEPON & WA (ADMIN SAJA) ===== -->
+    <div class="tab-panel admin-only" data-panel="telepon" role="tabpanel">
     <div class="sec-head admin-only" id="pengaturan">
       <div>
         <h2>📱 Pengaturan Telepon &amp; WhatsApp</h2>
@@ -717,35 +766,63 @@ body:not(.role-admin):not(.role-user) .mobile-nav{display:none!important}
       </div>
     </section>
 
-    <!-- BOTTOM ROW -->
-    <section class="row3">
-      <div class="card" id="stok">
+    </div><!-- /tab telepon -->
+
+    <!-- ===== TAB: STOK GALON ===== -->
+    <div class="tab-panel" data-panel="stok" role="tabpanel">
+      <div class="card standalone-card" id="stok">
         <div class="card-head"><h2>Stok Galon &amp; Inventaris</h2></div>
         <div class="empty-state"><span class="big">🫗</span>Belum ada data stok — bagian stok galon belum digunakan.</div>
       </div>
+    </div><!-- /tab stok -->
 
-      <div class="card" id="antar">
+    <!-- ===== TAB: PENGANTARAN ===== -->
+    <div class="tab-panel" data-panel="pengantaran" role="tabpanel">
+      <div class="card standalone-card" id="antar">
         <div class="card-head"><h2>Kurir &amp; Pengantaran</h2></div>
         <div class="empty-state"><span class="big">🛵</span>Belum ada pengantaran — bagian pengantaran belum digunakan.</div>
       </div>
+    </div><!-- /tab pengantaran -->
 
-      <div class="card" id="terbaru">
+    <!-- ===== TAB: PELANGGAN ===== -->
+    <div class="tab-panel" data-panel="pelanggan" role="tabpanel">
+      <div class="card standalone-card" id="terbaru">
         <div class="card-head"><h2>Pelanggan</h2></div>
         <div class="empty-state"><span class="big">👥</span>Belum ada data pelanggan — bagian pelanggan belum digunakan.</div>
       </div>
-    </section>
+    </div><!-- /tab pelanggan -->
+
+    <!-- ===== TAB: KEUANGAN ===== -->
+    <div class="tab-panel" data-panel="keuangan" role="tabpanel">
+      <div class="sec-head"><div><h2>💰 Keuangan</h2><p>Ringkasan pemasukan, pengeluaran, dan pendapatan depot.</p></div></div>
+      <div class="empty-panel-card"><div class="empty-state"><span class="big">💰</span>Belum ada data keuangan — pendapatan hari ini masih Rp 0 dan belum ada transaksi tercatat.</div></div>
+    </div><!-- /tab keuangan -->
+
+    <!-- ===== TAB: LAPORAN ===== -->
+    <div class="tab-panel" data-panel="laporan" role="tabpanel">
+      <div class="sec-head"><div><h2>📊 Laporan</h2><p>Laporan penjualan dan operasional depot.</p></div></div>
+      <div class="empty-panel-card"><div class="empty-state"><span class="big">📊</span>Belum ada data laporan — laporan tampil setelah ada pesanan dan penjualan.</div></div>
+    </div><!-- /tab laporan -->
+
+    <!-- ===== TAB: PENGATURAN UMUM ===== -->
+    <div class="tab-panel" data-panel="pengaturan-umum" role="tabpanel">
+      <div class="sec-head"><div><h2>⚙️ Pengaturan</h2><p>Pengaturan umum dashboard dan depot.</p></div></div>
+      <div class="empty-panel-card">
+        <div class="empty-state"><span class="big">⚙️</span>Pengaturan nomor telepon &amp; WhatsApp ada di tab <b>Telepon &amp; WA</b> (khusus Admin).<br><br><button class="btn-ghost admin-only" type="button" onclick="switchTab('telepon')">📱 Buka Telepon &amp; WA</button></div>
+      </div>
+    </div><!-- /tab pengaturan-umum -->
 
     <p class="foot-note">Dashboard Admin ACPM — bagian <b>Kelola Produk, Jasa, dan Import/Export</b> terhubung ke Supabase yang sama dengan APK pelanggan: perubahan harga &amp; foto yang tersimpan di sini tampil di APK saat dibuka kembali. Bagian Pesanan, Stok Galon, Pengantaran, dan Pelanggan masih kosong karena belum digunakan.</p>
   </main>
 </div>
 
 <!-- Mobile nav -->
-<nav class="mobile-nav">
-  <a href="#" class="active"><span>▦</span>Ringkasan</a>
-  <a href="#pipeline"><span>🧾</span>Pesanan</a>
-  <a href="#stok"><span>🫗</span>Stok</a>
-  <a href="#antar"><span>🛵</span>Antar</a>
-  <a href="#produk"><span>✏️</span>Produk</a>
+<nav class="mobile-nav" id="mobileNav">
+  <a href="#ringkasan" data-tab="ringkasan" class="active"><span>▦</span>Ringkasan</a>
+  <a href="#pesanan" data-tab="pesanan"><span>🧾</span>Pesanan</a>
+  <a href="#stok" data-tab="stok"><span>🫗</span>Stok</a>
+  <a href="#pengantaran" data-tab="pengantaran"><span>🛵</span>Antar</a>
+  <a href="#produk" data-tab="produk"><span>✏️</span>Produk</a>
 </nav>
 
 <!-- ============ MODAL EDIT PRODUK ============ -->
@@ -937,7 +1014,8 @@ function friendlyErr(e){
 }
 function needLogin(){
   toast('Login pemilik dulu — ubah harga, foto, dan import hanya aktif setelah login.');
-  document.getElementById('authPanel').scrollIntoView({behavior:'smooth',block:'center'});
+  if(typeof switchTab==='function') switchTab('ringkasan');
+  var ap=document.getElementById('authPanel'); if(ap) setTimeout(function(){ ap.scrollIntoView({behavior:'smooth',block:'center'}); },60);
 }
 function slugify(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')}
 
@@ -1035,6 +1113,7 @@ function enterApp(){
   var s=document.getElementById('appShell'); if(s) s.style.display='';
   window.scrollTo(0,0);
   renderAuth();
+  switchTab(tabFromHash());
   loadCatalog();
   if(currentRole==='admin') loadUsers();
   toast('Login berhasil sebagai '+(currentRole==='admin'?'Admin':'User')+'.');
@@ -1830,13 +1909,49 @@ document.addEventListener('visibilitychange',function(){ if(!document.hidden&&co
   });
 })();
 
-/* ---- Sidebar active ---- */
-document.querySelectorAll('#sideNav a').forEach(function(a){
-  a.addEventListener('click',function(){
-    document.querySelectorAll('#sideNav a').forEach(function(x){x.classList.remove('active')});
-    a.classList.add('active');
-  });
+/* ---- Navigasi per-tab ----
+   Klik menu sidebar / strip tab HP / navigasi bawah mengganti isi area
+   utama dengan bagian itu SAJA — hanya satu .tab-panel yang tampil
+   dalam satu waktu, tidak lagi semua bagian menumpuk ke bawah. */
+var TAB_META={
+  'ringkasan':{title:'Ringkasan Hari Ini',sub:'Rabu, 2 Desember 2026 · Depot buka 07.00–21.00 WIB · Panel admin untuk mengedit katalog & info depot'},
+  'pesanan':{title:'Pesanan',sub:'Pipeline pesanan — dari masuk sampai terkirim.'},
+  'stok':{title:'Stok Galon',sub:'Stok galon & inventaris depot.'},
+  'pengantaran':{title:'Pengantaran',sub:'Kurir & pengantaran ke pelanggan.'},
+  'pelanggan':{title:'Pelanggan',sub:'Pelanggan & galon yang beredar di pelanggan.'},
+  'produk':{title:'Kelola Produk',sub:'Katalog asli dari Supabase — database yang sama dengan APK pelanggan.'},
+  'jasa':{title:'Jasa & Layanan',sub:'Jasa dari Supabase — tampil juga di APK pelanggan.'},
+  'pengguna':{title:'Pengguna',sub:'Kelola siapa saja yang bisa login ke dashboard ini.'},
+  'impor':{title:'Impor & Ekspor',sub:'Export & import katalog lewat file CSV.'},
+  'telepon':{title:'Telepon & WA',sub:'Nomor dan info yang muncul di APK pelanggan.'},
+  'keuangan':{title:'Keuangan',sub:'Ringkasan keuangan depot.'},
+  'laporan':{title:'Laporan',sub:'Laporan penjualan & operasional depot.'},
+  'pengaturan-umum':{title:'Pengaturan',sub:'Pengaturan umum dashboard.'}
+};
+var ADMIN_TABS={'pengguna':1,'impor':1,'telepon':1};
+var currentTab='ringkasan';
+function switchTab(tab){
+  if(!TAB_META[tab]) tab='ringkasan';
+  /* Menu khusus admin tidak bisa dibuka oleh User — kembali ke Ringkasan */
+  if(ADMIN_TABS[tab]&&currentRole!=='admin') tab='ringkasan';
+  currentTab=tab;
+  document.querySelectorAll('.tab-panel').forEach(function(p){ p.classList.toggle('active',p.getAttribute('data-panel')===tab); });
+  document.querySelectorAll('[data-tab]').forEach(function(a){ a.classList.toggle('active',a.getAttribute('data-tab')===tab); });
+  var meta=TAB_META[tab];
+  var t=document.getElementById('pageTitle'); if(t) t.textContent=meta.title;
+  var s=document.getElementById('pageSub'); if(s) s.textContent=meta.sub;
+  try{ history.replaceState(null,'','#'+tab); }catch(e){}
+  window.scrollTo(0,0);
+  var main=document.querySelector('.main'); if(main) main.scrollTop=0;
+}
+document.querySelectorAll('[data-tab]').forEach(function(a){
+  a.addEventListener('click',function(e){ e.preventDefault(); switchTab(a.getAttribute('data-tab')); });
 });
+/* Buka tab sesuai hash URL (mis. #produk) saat dashboard pertama tampil */
+function tabFromHash(){
+  var h=(location.hash||'').replace('#','');
+  return TAB_META[h]?h:'ringkasan';
+}
 </script>
 </body>
 </html>
