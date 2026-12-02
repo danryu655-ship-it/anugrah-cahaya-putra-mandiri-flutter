@@ -630,7 +630,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (_tab == 2 && _isAdmin) _loadOrders();
       return (null, null);
     } catch (e) {
-      return (ownerLoginErrorMessage(e), '${e.runtimeType}: $e');
+      // Detail menampilkan KEDUA jalur (relay dulu, lalu langsung) supaya
+      // jelas jalur mana yang gagal dan kenapa — sebelumnya hanya error
+      // terakhir yang terlihat.
+      final relay = _owner.lastRelayError;
+      final detail = relay == null
+          ? '${e.runtimeType}: $e'
+          : '$relay\nLangsung: ${e.runtimeType}: $e';
+      return (ownerLoginErrorMessage(e), detail);
     }
   }
 

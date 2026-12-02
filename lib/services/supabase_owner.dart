@@ -86,6 +86,13 @@ class SupabaseOwnerService {
     'Content-Type': 'application/json',
   };
 
+  /// Error terakhir dari percobaan lewat relay (null = relay berhasil
+  /// atau belum dicoba). Pemanggil membacanya bila jalur langsung juga
+  /// gagal, supaya detail diagnosis menampilkan KEDUA jalur — sebelumnya
+  /// hanya error terakhir (jalur langsung) yang terlihat, padahal
+  /// penyebab aslinya bisa ada di relay.
+  String? lastRelayError;
+
   /// Kirim satu permintaan lewat relay dulu; bila relay tidak terjangkau
   /// di level soket/DNS, coba langsung ke Supabase. Timeout tetap
   /// dihitung per percobaan oleh pemanggil. Timeout (koneksi lambat)
@@ -98,11 +105,14 @@ class SupabaseOwnerService {
   Future<http.Response> _sendWithFallback(
     Future<http.Response> Function(String base) request,
   ) async {
+    lastRelayError = null;
     try {
       return await request(supabaseRelayUrl);
-    } on SocketException {
+    } on SocketException catch (e) {
+      lastRelayError = 'Relay gagal: $e';
       return await request(supabaseUrl);
-    } on http.ClientException {
+    } on http.ClientException catch (e) {
+      lastRelayError = 'Relay gagal: $e';
       return await request(supabaseUrl);
     }
   }

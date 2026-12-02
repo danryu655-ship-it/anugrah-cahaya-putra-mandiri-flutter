@@ -298,7 +298,7 @@ jalan penuh dengan data lokal.
 | Kembalikan semua harga | Mode Admin → Pengaturan → Reset Semua Harga ke Harga Web |
 | Sinkron katalog dari web sekarang | Pengaturan → Sinkronisasi → Sinkronkan Sekarang |
 
-**Versi panduan ini:** ACPM v1.0.0+17 (3 Des 2026) — batas tunggu naik 30→60 detik (relay terukur lambat: GET 10–48 detik, POST 7–24 detik); fallback relay→langsung kini berlaku untuk SEMUA ClientException (bukan hanya 'Failed host lookup'); layar login menampilkan detail teknis kegagalan (jenis + isi exception) di bawah pesan error.
+**Versi panduan ini:** ACPM v1.0.0+18 (3 Des 2026) — detail error login kini menampilkan KEDUA jalur (relay dulu, lalu langsung), supaya jelas jalur mana yang gagal dan kenapa.
 Repo: https://github.com/danryu655-ship-it/anugrah-cahaya-putra-mandiri-flutter
 
 **Penting — update tanpa uninstall (mulai v1.0.0+9 rebuild 2 Des):** APK

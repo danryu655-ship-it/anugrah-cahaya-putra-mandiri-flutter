@@ -101,6 +101,27 @@ void main() {
     expect(await store.read('acpm_owner_access_token'), 'access-123');
   });
 
+  test('signIn gagal di kedua jalur: lastRelayError simpan error relay', () async {
+    final store = MemoryOwnerTokenStore();
+    final client = MockClient((http.Request req) async {
+      if (req.url.host.contains('workers.dev')) {
+        throw const SocketException(
+          "Failed host lookup: 'acpm-supabase-relay.danryu655.workers.dev'",
+        );
+      }
+      throw const SocketException(
+        "Failed host lookup: 'ipktwifbornanhrntvlb.supabase.co'",
+      );
+    });
+    final svc = SupabaseOwnerService(client: client, store: store);
+    await expectLater(
+      () => svc.signIn('danryu655@gmail.com', 'rahasia'),
+      throwsA(isA<SocketException>()),
+    );
+    expect(svc.lastRelayError, contains('Relay gagal'));
+    expect(svc.lastRelayError, contains('workers.dev'));
+  });
+
   test('signIn gagal: pesan Indonesia untuk login salah', () async {
     final svc = SupabaseOwnerService(
       client: _mockClient(
