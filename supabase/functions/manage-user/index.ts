@@ -1,5 +1,6 @@
 // Edge Function: manage-user — kelola pengguna dashboard ACPM.
-// Hanya Admin yang boleh memanggil (diperiksa lewat tabel acpm_user_roles).
+// Hanya Admin yang boleh memanggil, KECUALI aksi resolve_username yang
+// dipakai layar login (sebelum login) untuk mengubah username jadi email.
 // Dipakai oleh dashboard GitHub Pages.
 // Env otomatis Supabase: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
@@ -17,6 +18,10 @@ function json(body: unknown, status = 200) {
   });
 }
 
+function validUsername(u: string) {
+  return /^[a-z0-9._-]{3,20}$/.test(u);
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ ok: false, error: 'Metode tidak didukung.' }, 405);
@@ -25,6 +30,31 @@ Deno.serve(async (req) => {
     const url = Deno.env.get('SUPABASE_URL') ?? '';
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+    const admin = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const body = await req.json().catch(() => ({}));
+    const action = String(body.action ?? '');
+
+    // Publik (tanpa login): ubah username jadi email untuk layar login.
+    if (action === 'resolve_username') {
+      const username = String(body.username ?? '').trim().toLowerCase();
+      if (!username) return json({ ok: false, error: 'Username kosong.' }, 400);
+      const { data: row } = await admin
+        .from('acpm_user_roles')
+        .select('user_id')
+        .eq('username', username)
+        .maybeSingle();
+      if (!row) return json({ ok: false, error: 'Username tidak ditemukan.' }, 404);
+      const { data: userData, error } = await admin.auth.admin.getUserById(row.user_id);
+      if (error || !userData?.user?.email) {
+        return json({ ok: false, error: 'Akun tidak ditemukan.' }, 404);
+      }
+      return json({ ok: true, email: userData.user.email });
+    }
+
+    // Semua aksi lain butuh login + peran admin.
     const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
     if (!token) return json({ ok: false, error: 'Belum login.' }, 401);
 
@@ -35,9 +65,6 @@ Deno.serve(async (req) => {
     const { data: { user }, error: userErr } = await callerClient.auth.getUser();
     if (userErr || !user) return json({ ok: false, error: 'Sesi tidak valid, silakan login ulang.' }, 401);
 
-    const admin = createClient(url, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
     const { data: roleRow } = await admin
       .from('acpm_user_roles')
       .select('role')
@@ -47,15 +74,12 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: 'Hanya admin yang boleh mengelola pengguna.' }, 403);
     }
 
-    const body = await req.json().catch(() => ({}));
-    const action = String(body.action ?? '');
-
     if (action === 'list') {
       const { data: usersData, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 100 });
       if (error) return json({ ok: false, error: error.message }, 400);
       const { data: roles } = await admin
         .from('acpm_user_roles')
-        .select('user_id, role, display_name, created_at');
+        .select('user_id, role, display_name, username, created_at');
       const roleMap = new Map((roles ?? []).map((r: any) => [r.user_id, r]));
       const users = (usersData.users ?? []).map((u: any) => ({
         id: u.id,
@@ -64,6 +88,7 @@ Deno.serve(async (req) => {
         last_sign_in_at: u.last_sign_in_at,
         role: (roleMap.get(u.id) as any)?.role ?? null,
         display_name: (roleMap.get(u.id) as any)?.display_name ?? '',
+        username: (roleMap.get(u.id) as any)?.username ?? '',
       }));
       return json({ ok: true, users });
     }
@@ -71,7 +96,17 @@ Deno.serve(async (req) => {
     if (action === 'invite') {
       const email = String(body.email ?? '').trim().toLowerCase();
       const displayName = String(body.display_name ?? '').trim();
+      const username = String(body.username ?? '').trim().toLowerCase();
       if (!email || !email.includes('@')) return json({ ok: false, error: 'Email tidak valid.' }, 400);
+      if (!username || !validUsername(username)) {
+        return json({ ok: false, error: 'Username tidak valid (huruf kecil/angka/titik/underscore/strip, 3-20 karakter).' }, 400);
+      }
+      const { data: taken } = await admin
+        .from('acpm_user_roles')
+        .select('user_id')
+        .eq('username', username)
+        .maybeSingle();
+      if (taken) return json({ ok: false, error: 'Username sudah dipakai.' }, 400);
       const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
         data: { display_name: displayName },
       });
@@ -80,11 +115,11 @@ Deno.serve(async (req) => {
       if (!newId) return json({ ok: false, error: 'Undangan terkirim, tapi ID pengguna tidak kembali.' }, 500);
       const { error: roleErr } = await admin
         .from('acpm_user_roles')
-        .upsert({ user_id: newId, role: 'user', display_name: displayName });
+        .upsert({ user_id: newId, role: 'user', display_name: displayName, username });
       if (roleErr) {
         return json({
           ok: true,
-          warning: 'Undangan terkirim, tapi peran belum tersimpan — aktifkan manual dari menu Pengguna.',
+          warning: 'Undangan terkirim, tapi peran/username belum tersimpan — aktifkan manual dari menu Pengguna.',
           user_id: newId,
         });
       }
@@ -100,6 +135,29 @@ Deno.serve(async (req) => {
         .upsert({ user_id: userId, role: 'user', display_name: displayName });
       if (error) return json({ ok: false, error: error.message }, 400);
       return json({ ok: true, message: 'Pengguna diaktifkan sebagai User.' });
+    }
+
+    if (action === 'set_username') {
+      const userId = String(body.user_id ?? '');
+      const username = String(body.username ?? '').trim().toLowerCase();
+      if (!userId) return json({ ok: false, error: 'ID pengguna kosong.' }, 400);
+      if (!username || !validUsername(username)) {
+        return json({ ok: false, error: 'Username tidak valid (huruf kecil/angka/titik/underscore/strip, 3-20 karakter).' }, 400);
+      }
+      const { data: taken } = await admin
+        .from('acpm_user_roles')
+        .select('user_id')
+        .eq('username', username)
+        .maybeSingle();
+      if (taken && taken.user_id !== userId) {
+        return json({ ok: false, error: 'Username sudah dipakai.' }, 400);
+      }
+      const { error } = await admin
+        .from('acpm_user_roles')
+        .update({ username })
+        .eq('user_id', userId);
+      if (error) return json({ ok: false, error: error.message }, 400);
+      return json({ ok: true, message: 'Username diubah menjadi ' + username + '.' });
     }
 
     if (action === 'set_role') {
