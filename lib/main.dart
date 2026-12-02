@@ -157,6 +157,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Map<String, double?> _overrides = {};
   String _waNumber = defaultWaNumber;
   bool _loaded = false;
+  // Terakhir kali katalog berhasil disinkronkan dari Supabase (tombol
+  // Sinkron di Pengaturan). Disimpan di SharedPreferences.
+  String? _lastSync;
   // Katalog aktif: data lokal dulu, ditimpa data Supabase bila tersedia.
   List<Product> _catalog = products;
   List<ServiceItem> _serviceList = services;
@@ -208,39 +211,72 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _loadRemote() async {
     final remoteProducts = await fetchRemoteProducts();
     final remoteServices = await fetchRemoteServices();
-    if (!mounted) return;
     if (remoteProducts != null || remoteServices != null) {
-      final ownerLoggedIn = await _owner.hasSession;
-      if (!mounted) return;
-      setState(() {
-        if (remoteProducts != null) {
-          _catalog = remoteProducts;
-          if (ownerLoggedIn) {
-            _overrides = reconcilePriceOverrides(_overrides, remoteProducts);
-            _imageOverrides = reconcileImageOverrides(
-              _imageOverrides,
-              remoteProducts,
-            );
-          }
-        }
-        if (remoteServices != null) _serviceList = remoteServices;
-      });
-      if (ownerLoggedIn && remoteProducts != null) {
-        _saveOverrides();
-        _saveImageOverrides();
-      }
-      // Simpan snapshot web terakhir: saat offline, pelanggan tetap
-      // melihat display dari web (bukan data bawaan lama di APK).
-      if (remoteProducts != null || remoteServices != null) {
-        final prefs = await SharedPreferences.getInstance();
-        if (remoteProducts != null) {
-          await saveRemoteProducts(prefs, remoteProducts);
-        }
-        if (remoteServices != null) {
-          await saveRemoteServices(prefs, remoteServices);
-        }
-      }
+      await _applyRemote(remoteProducts, remoteServices);
     }
+  }
+
+  // Terapkan katalog dari Supabase ke state + simpan snapshot web terakhir.
+  // Dipakai _loadRemote (otomatis) dan _syncNow (tombol Sinkron manual).
+  Future<void> _applyRemote(
+    List<Product>? remoteProducts,
+    List<ServiceItem>? remoteServices,
+  ) async {
+    if (!mounted) return;
+    final ownerLoggedIn = await _owner.hasSession;
+    if (!mounted) return;
+    setState(() {
+      if (remoteProducts != null) {
+        _catalog = remoteProducts;
+        if (ownerLoggedIn) {
+          _overrides = reconcilePriceOverrides(_overrides, remoteProducts);
+          _imageOverrides = reconcileImageOverrides(
+            _imageOverrides,
+            remoteProducts,
+          );
+        }
+      }
+      if (remoteServices != null) _serviceList = remoteServices;
+    });
+    if (ownerLoggedIn && remoteProducts != null) {
+      _saveOverrides();
+      _saveImageOverrides();
+    }
+    // Simpan snapshot web terakhir: saat offline, pelanggan tetap
+    // melihat display dari web (bukan data bawaan lama di APK).
+    final prefs = await SharedPreferences.getInstance();
+    if (remoteProducts != null) {
+      await saveRemoteProducts(prefs, remoteProducts);
+    }
+    if (remoteServices != null) {
+      await saveRemoteServices(prefs, remoteServices);
+    }
+  }
+
+  // Tombol Sinkron di Pengaturan: paksa muat ulang katalog dari Supabase
+  // dan laporkan hasilnya — supaya pemilik tahu apakah HP ini berhasil
+  // menjangkau Supabase atau tidak (gagal = tetap katalog lama).
+  Future<String> _syncNow() async {
+    final products = await fetchRemoteProducts();
+    final services = await fetchRemoteServices();
+    if (products == null && services == null) {
+      return 'Gagal terhubung ke Supabase — katalog tidak diperbarui. Periksa internet HP ini (coba data seluler atau hotspot), lalu tekan Sinkron lagi.';
+    }
+    await _applyRemote(products, services);
+    final now = DateTime.now();
+    final stamp =
+        '${now.day}/${now.month}/${now.year} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('acpm_last_sync', stamp);
+    if (!mounted) return 'Katalog diperbarui dari web.';
+    setState(() => _lastSync = stamp);
+    var msg =
+        'Katalog diperbarui dari web (${products?.length ?? _catalog.length} produk, ${services?.length ?? _serviceList.length} jasa).';
+    if (_overrides.isNotEmpty) {
+      msg +=
+          ' ${_overrides.length} harga masih memakai ubahan lokal HP ini.';
+    }
+    return msg;
   }
 
   Future<void> _load() async {
@@ -253,7 +289,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // bawaan — jadi tampilan awal pun sudah display dari web.
     final cachedProducts = loadCachedProducts(prefs);
     final cachedServices = loadCachedServices(prefs);
+    final lastSync = prefs.getString('acpm_last_sync');
     setState(() {
+      _lastSync = lastSync;
       if (cachedProducts != null) _catalog = cachedProducts;
       if (cachedServices != null) _serviceList = cachedServices;
       if (cartRaw != null) {
@@ -583,6 +621,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           overrideCount: _overrides.length,
           onEnterAdmin: _enterAdmin,
           onExitAdmin: _exitAdmin,
+          onSync: _syncNow,
+          lastSyncText: _lastSync,
         ),
       ),
     ).then((_) => setState(() {}));
@@ -1904,6 +1944,8 @@ class SettingsPage extends StatefulWidget {
     required this.overrideCount,
     required this.onEnterAdmin,
     required this.onExitAdmin,
+    required this.onSync,
+    required this.lastSyncText,
   });
   final bool isAdmin;
   final String waNumber;
@@ -1912,6 +1954,8 @@ class SettingsPage extends StatefulWidget {
   final int overrideCount;
   final VoidCallback onEnterAdmin;
   final VoidCallback onExitAdmin;
+  final Future<String> Function() onSync;
+  final String? lastSyncText;
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
@@ -1920,6 +1964,7 @@ class _SettingsPageState extends State<SettingsPage> {
   late final TextEditingController _wa = TextEditingController(
     text: widget.waNumber,
   );
+  bool _syncing = false;
 
   @override
   void dispose() {
@@ -2038,6 +2083,54 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
             ],
+            const SizedBox(height: 24),
+            const Text(
+              'Sinkronisasi',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Ambil harga, gambar, dan katalog terbaru dari web dashboard (Supabase). Aplikasi juga mengambil data terbaru sendiri setiap kali dibuka atau kembali dari latar — tombol ini untuk memaksa sinkron sekarang dan melihat hasilnya.',
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Terakhir sinkron: ${widget.lastSyncText ?? 'belum pernah'}',
+              style: const TextStyle(color: Colors.grey),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _syncing
+                    ? null
+                    : () async {
+                        setState(() => _syncing = true);
+                        final messenger = ScaffoldMessenger.of(context);
+                        final msg = await widget.onSync();
+                        if (!mounted) return;
+                        setState(() => _syncing = false);
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(msg),
+                            duration: const Duration(seconds: 5),
+                          ),
+                        );
+                      },
+                icon: _syncing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.sync),
+                label: Text(
+                  _syncing ? 'Menyinkronkan…' : 'Sinkronkan Sekarang',
+                ),
+              ),
+            ),
             const SizedBox(height: 24),
             const Text(
               'Tentang',

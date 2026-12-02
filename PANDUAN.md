@@ -218,6 +218,15 @@ Supabase. Login pemilik di dashboard itu
 
 - **Web → APK:** perubahan dari dashboard tampil di APK saat dibuka
   kembali / kembali dari latar (aplikasi memuat ulang katalog).
+  **Tombol Sinkron manual (mulai v1.0.0+11):** Pengaturan →
+  Sinkronisasi → "Sinkronkan Sekarang" — memaksa muat ulang katalog
+  dari Supabase sekarang juga dan melaporkan hasilnya. Bila berhasil,
+  tampil jumlah produk/jasa yang diperbarui + waktu sinkron terakhir.
+  Bila gagal (mis. HP tidak bisa menjangkau Supabase), tampil pesan
+  gagal + saran coba data seluler/hotspot; katalog lama tetap dipakai.
+  Catatan: bila di HP ini ada harga lokal yang diubah (override) dan
+  pemilik belum login di HP itu, harga lokal itu tetap menang atas
+  harga web — sinkron akan menyebutkannya di pesan hasil.
 - **APK → Web:** bila di aplikasi sudah login sebagai pemilik, perubahan
   harga dan URL gambar dari aplikasi ikut tersimpan ke Supabase, jadi
   tampil juga di dashboard dan di semua HP pelanggan. Bila belum login
@@ -254,8 +263,9 @@ jalan penuh dengan data lokal.
 | Ganti nomor WA toko | Mode Admin → Pengaturan → Nomor WhatsApp Toko |
 | Keluar dari admin | Pengaturan → Keluar dari Mode Admin |
 | Kembalikan semua harga | Mode Admin → Pengaturan → Reset Semua Harga ke Harga Web |
+| Sinkron katalog dari web sekarang | Pengaturan → Sinkronisasi → Sinkronkan Sekarang |
 
-**Versi panduan ini:** ACPM v1.0.0+10 (2 Des 2026).
+**Versi panduan ini:** ACPM v1.0.0+11 (2 Des 2026).
 Repo: https://github.com/danryu655-ship-it/anugrah-cahaya-putra-mandiri-flutter
 
 **Penting — update tanpa uninstall (mulai v1.0.0+9 rebuild 2 Des):** APK

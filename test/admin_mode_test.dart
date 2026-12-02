@@ -55,6 +55,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
+    // Bagian Mode Admin ada di bawah lipatan (ListView membangunnya
+    // secara malas), jadi scroll dulu — sama seperti tombol di bawah
+    // lipatan pada halaman detail produk.
+    await tester.scrollUntilVisible(find.text('Masuk sebagai Admin'), 300);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Masuk sebagai Admin'));
     await tester.pumpAndSettle();
     // Dialog PIN terbuka (judul 'Mode Admin' juga ada di halaman
@@ -237,6 +242,10 @@ void main() {
     await tester.tap(find.byIcon(Icons.settings));
     await tester.pumpAndSettle();
     expect(find.text('Nomor WhatsApp Toko'), findsOneWidget);
+    // Bagian Mode Admin ada di bawah lipatan (ListView membangunnya
+    // secara malas), jadi scroll dulu sebelum mengeceknya.
+    await tester.scrollUntilVisible(find.text('Masuk sebagai Admin'), 300);
+    await tester.pumpAndSettle();
     expect(find.text('Masuk sebagai Admin'), findsOneWidget);
     expect(find.text('Simpan Nomor WA'), findsNothing);
     expect(find.text('Reset Semua Harga ke Harga Web'), findsNothing);
