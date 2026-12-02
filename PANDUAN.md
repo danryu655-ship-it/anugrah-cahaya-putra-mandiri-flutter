@@ -219,6 +219,12 @@ yang memakai Supabase yang sama. Login pemilik di dashboard itu
   perubahan lokal yang beda), nilai dari Supabase (web) yang menang —
   kecuali foto galeri lokal (`file:...`) yang hanya ada di HP itu dan
   selalu dipertahankan.
+- **Tampilan pelanggan = display dari web.** APK menyimpan salinan
+  katalog web terakhir yang berhasil dimuat. Jadi pelanggan yang
+  membuka APK tanpa internet pun tetap melihat harga, foto, dan daftar
+  produk sesuai web terakhir — bukan data lama bawaan APK. Begitu
+  internet kembali, katalog diperbarui otomatis saat aplikasi dibuka
+  atau kembali dari latar.
 
 Untuk upload foto dari aplikasi, siapkan bucket + akun pemilik seperti di
 bagian "Upload foto" di atas. Upload memakai login pemilik (role

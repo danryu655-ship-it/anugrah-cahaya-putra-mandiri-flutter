@@ -53,6 +53,22 @@ class Product {
       imageUrl: j['image_url'] as String?,
     );
   }
+
+  // Pasangan fromJson — dipakai untuk cache katalog Supabase terakhir
+  // di HP, supaya tampilan offline = display web terakhir, bukan data
+  // bawaan lama.
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'category': category,
+    'price': price,
+    'unit_note': unitNote,
+    'badge': badge,
+    'description': description,
+    'specs': specs,
+    'warranty': warranty,
+    'image_url': imageUrl,
+  };
 }
 
 // Gambar ilustrasi per kategori (aset lokal). Foto di web tidak dipakai:
@@ -287,6 +303,12 @@ class ServiceItem {
     name: j['name'] as String? ?? '',
     description: j['description'] as String? ?? '',
   );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'description': description,
+  };
 }
 
 const String serviceNote =

@@ -11,6 +11,7 @@ import 'services/acpm_supabase.dart';
 import 'services/admin_auth.dart';
 import 'services/override_sync.dart';
 import 'services/product_images.dart';
+import 'services/remote_cache.dart';
 import 'services/supabase_owner.dart';
 
 void main() => runApp(const AnugrahCahayaApp());
@@ -222,6 +223,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         _saveOverrides();
         _saveImageOverrides();
       }
+      // Simpan snapshot web terakhir: saat offline, pelanggan tetap
+      // melihat display dari web (bukan data bawaan lama di APK).
+      if (remoteProducts != null || remoteServices != null) {
+        final prefs = await SharedPreferences.getInstance();
+        if (remoteProducts != null) {
+          await saveRemoteProducts(prefs, remoteProducts);
+        }
+        if (remoteServices != null) {
+          await saveRemoteServices(prefs, remoteServices);
+        }
+      }
     }
   }
 
@@ -231,7 +243,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final ovRaw = prefs.getString('acpm_price_overrides');
     final imgRaw = prefs.getString('acpm_image_overrides');
     final wa = prefs.getString('acpm_wa_number');
+    // Katalog web terakhir yang tersimpan (bila ada) menggantikan data
+    // bawaan — jadi tampilan awal pun sudah display dari web.
+    final cachedProducts = loadCachedProducts(prefs);
+    final cachedServices = loadCachedServices(prefs);
     setState(() {
+      if (cachedProducts != null) _catalog = cachedProducts;
+      if (cachedServices != null) _serviceList = cachedServices;
       if (cartRaw != null) {
         try {
           final list = jsonDecode(cartRaw) as List;
