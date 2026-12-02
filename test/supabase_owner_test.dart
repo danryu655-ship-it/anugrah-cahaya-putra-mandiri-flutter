@@ -79,6 +79,28 @@ void main() {
     expect(await svc.hasSession, isTrue);
   });
 
+  test('signIn fallback: ClientException relay (bukan Failed host lookup) '
+      'tetap coba langsung', () async {
+    final store = MemoryOwnerTokenStore();
+    final client = MockClient((http.Request req) async {
+      // Relay gagal dengan ClientException yang pesannya BUKAN
+      // 'Failed host lookup' (mis. putus di tengah jalan).
+      if (req.url.host.contains('workers.dev')) {
+        throw http.ClientException(
+          'Connection closed before full header was received',
+        );
+      }
+      return http.Response(
+        jsonEncode(_tokenBody),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final svc = SupabaseOwnerService(client: client, store: store);
+    await svc.signIn('danryu655@gmail.com', 'rahasia');
+    expect(await store.read('acpm_owner_access_token'), 'access-123');
+  });
+
   test('signIn gagal: pesan Indonesia untuk login salah', () async {
     final svc = SupabaseOwnerService(
       client: _mockClient(

@@ -175,7 +175,7 @@ void main() {
           onRefresh: () {},
           onMarkDone: (_) {},
           onDelete: (_) {},
-          onOwnerSignIn: (_, _) async => null,
+          onOwnerSignIn: (_, _) async => (null, null),
         ),
       ),
     );
@@ -183,6 +183,41 @@ void main() {
     expect(find.text('Pesanan'), findsOneWidget);
     expect(find.text('Login sebagai Pemilik'), findsOneWidget);
     expect(find.text('Email pemilik'), findsOneWidget);
+  });
+
+  testWidgets('OrdersScreen: login gagal tampilkan pesan + detail teknis', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrdersScreen(
+          orders: const [],
+          loading: false,
+          error: null,
+          hasOwnerSession: false,
+          savedOwnerEmail: null,
+          onRefresh: () {},
+          onMarkDone: (_) {},
+          onDelete: (_) {},
+          onOwnerSignIn: (_, _) async => (
+            'Email atau password pemilik salah.',
+            "SocketException: Failed host lookup: 'acpm-supabase-relay.danryu655.workers.dev'",
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).first,
+      'danryu655@gmail.com',
+    );
+    await tester.enterText(find.byType(TextField).last, 'salah');
+    await tester.ensureVisible(find.text('Login'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Login'));
+    await tester.pumpAndSettle();
+    expect(find.text('Email atau password pemilik salah.'), findsOneWidget);
+    expect(find.textContaining('SocketException'), findsOneWidget);
   });
 
   testWidgets('OrdersScreen: daftar pesanan tampil dengan nama + HP', (
@@ -216,7 +251,7 @@ void main() {
           onRefresh: () {},
           onMarkDone: (_) {},
           onDelete: (_) {},
-          onOwnerSignIn: (_, _) async => null,
+          onOwnerSignIn: (_, _) async => (null, null),
         ),
       ),
     );

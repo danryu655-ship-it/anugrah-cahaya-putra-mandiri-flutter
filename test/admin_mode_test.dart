@@ -172,7 +172,7 @@ void main() {
           onSetPrice: (_) {},
           onResetPrice: () {},
           onSetImage: (_) {},
-          onOwnerSignIn: (_, _) async => null,
+          onOwnerSignIn: (_, _) async => (null, null),
           onOwnerSignOut: () async {},
           onUploadImageToSupabase: () async => (true, null),
         ),

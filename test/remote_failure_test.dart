@@ -12,11 +12,11 @@ void main() {
     expect(supabaseRelayUrl, contains('acpm-supabase-relay'));
   });
 
-  test('pesan lambat menyebut 30 detik dan WiFi', () {
+  test('pesan lambat menyebut 60 detik dan WiFi', () {
     final msg = remoteFailureMessage(RemoteFailureKind.slow);
     expect(msg, contains('Gagal terhubung ke Supabase'));
     expect(msg, contains('terlalu lambat'));
-    expect(msg, contains('30 detik'));
+    expect(msg, contains('60 detik'));
     expect(msg, contains('WiFi'));
   });
 

@@ -87,9 +87,14 @@ class SupabaseOwnerService {
   };
 
   /// Kirim satu permintaan lewat relay dulu; bila relay tidak terjangkau
-  /// (gagal DNS — persis masalah HP di jaringan Indonesia), coba langsung
-  /// ke Supabase. Timeout tetap dihitung per percobaan oleh pemanggil.
-  /// Timeout (koneksi lambat) TIDAK dicoba ulang — langsung dilempar.
+  /// di level soket/DNS, coba langsung ke Supabase. Timeout tetap
+  /// dihitung per percobaan oleh pemanggil. Timeout (koneksi lambat)
+  /// TIDAK dicoba ulang — langsung dilempar.
+  ///
+  /// Celah yang ditutup v1.0.0+17: pesan ClientException di Dart/Android
+  /// tidak selalu berbunyi 'Failed host lookup' — putus di tengah jalan
+  /// pun terbungkus ClientException. Jadi SEMUA ClientException dari
+  /// relay langsung coba jalur langsung, bukan hanya yang pesannya cocok.
   Future<http.Response> _sendWithFallback(
     Future<http.Response> Function(String base) request,
   ) async {
@@ -97,11 +102,8 @@ class SupabaseOwnerService {
       return await request(supabaseRelayUrl);
     } on SocketException {
       return await request(supabaseUrl);
-    } on http.ClientException catch (e) {
-      if (e.toString().contains('Failed host lookup')) {
-        return await request(supabaseUrl);
-      }
-      rethrow;
+    } on http.ClientException {
+      return await request(supabaseUrl);
     }
   }
 
@@ -120,7 +122,10 @@ class SupabaseOwnerService {
             headers: _jsonHeaders,
             body: jsonEncode({'email': email.trim(), 'password': password}),
           )
-          .timeout(const Duration(seconds: 30)),
+          // 60 detik sejak v1.0.0+17: relay terukur lambat + tidak stabil
+          // (GET 10–48 detik, POST 7–24 detik dari VM) — 30 detik terlalu
+          // mepet untuk jaringan lambat.
+          .timeout(const Duration(seconds: 60)),
     );
     if (res.statusCode != 200) {
       throw OwnerAuthError(_authErrorMessage(res));
@@ -167,7 +172,7 @@ class SupabaseOwnerService {
             headers: _jsonHeaders,
             body: jsonEncode({'refresh_token': refreshToken}),
           )
-          .timeout(const Duration(seconds: 30)),
+          .timeout(const Duration(seconds: 60)),
     );
     if (res.statusCode != 200) {
       await signOut();
@@ -273,7 +278,7 @@ class SupabaseOwnerService {
               },
               body: jsonEncode(body),
             )
-            .timeout(const Duration(seconds: 30)),
+            .timeout(const Duration(seconds: 60)),
       );
       return res.statusCode == 200 || res.statusCode == 204;
     } catch (_) {

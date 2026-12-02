@@ -8,6 +8,10 @@
 // dibedakan jenisnya lewat RemoteFetchFailure, supaya tombol Sinkron bisa
 // memberitahu apakah masalahnya koneksi lambat atau server diblokir.
 //
+// v1.0.0+17: batas tunggu naik 30 -> 60 detik — relay terukur lambat +
+// tidak stabil (GET produk 10–48 detik, POST login 7–24 detik dari VM),
+// jadi 30 detik terlalu mepet untuk jaringan lambat.
+//
 // v1.0.0+13: semua panggilan Supabase lewat relay Cloudflare Worker
 // dulu (https://acpm-supabase-relay.danryu655.workers.dev) — HP di jaringan
 // Indonesia sering tidak bisa resolve *.supabase.co (filter DNS ISP),
@@ -27,8 +31,9 @@ import '../data/products.dart';
 const supabaseRelayUrl =
     'https://acpm-supabase-relay.danryu655.workers.dev';
 
-/// Batas tunggu satu permintaan ke Supabase (30 detik sejak v1.0.0+12).
-const remoteTimeout = Duration(seconds: 30);
+/// Batas tunggu satu permintaan ke Supabase (60 detik sejak v1.0.0+17 —
+/// relay terukur lambat + tidak stabil: GET 10–48 detik dari VM).
+const remoteTimeout = Duration(seconds: 60);
 
 /// Jenis kegagalan saat mengambil katalog dari Supabase.
 enum RemoteFailureKind {
@@ -60,7 +65,7 @@ class RemoteFetchFailure implements Exception {
 String remoteFailureMessage(RemoteFailureKind? kind) {
   switch (kind) {
     case RemoteFailureKind.slow:
-      return 'Gagal terhubung ke Supabase — koneksi terlalu lambat (menunggu 30 detik tapi data belum datang). Katalog tidak diperbarui. Coba di WiFi atau saat sinyal lebih kencang, lalu tekan Sinkron lagi.';
+      return 'Gagal terhubung ke Supabase — koneksi terlalu lambat (menunggu 60 detik tapi data belum datang). Katalog tidak diperbarui. Coba di WiFi atau saat sinyal lebih kencang, lalu tekan Sinkron lagi.';
     case RemoteFailureKind.unreachable:
       return 'Gagal terhubung ke Supabase — server tidak ditemukan, kemungkinan diblokir jaringan ini. Coba WiFi lain / hotspot, atau ubah DNS HP ke 1.1.1.1, lalu tekan Sinkron lagi.';
     case RemoteFailureKind.badResponse:
@@ -103,7 +108,7 @@ Map<String, String> get _headers => {
 /// apa pun statusnya (pemanggil yang menilai status); melempar
 /// RemoteFetchFailure bila kedua jalur gagal. Jalur kedua hanya dicoba
 /// bila jalur pertama gagal "tidak terjangkau" (gagal DNS yang cepat) —
-/// bila lambat, jangan buang 30 detik lagi. `headers` menimpa header
+/// bila lambat, jangan buang 60 detik lagi. `headers` menimpa header
 /// baku (mis. Authorization token pemilik).
 Future<http.Response> _requestRemote(
   String method,

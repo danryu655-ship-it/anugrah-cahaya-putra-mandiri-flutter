@@ -42,7 +42,7 @@ String priceText(double? price) =>
 String ownerLoginErrorMessage(Object e) {
   if (e is OwnerAuthError) return e.message;
   if (e is TimeoutException) {
-    return 'Login gagal — koneksi terlalu lambat (menunggu 30 detik tapi tidak ada jawaban). Coba di WiFi, lalu login lagi.';
+    return 'Login gagal — koneksi terlalu lambat (menunggu 60 detik tapi tidak ada jawaban). Coba di WiFi, lalu login lagi.';
   }
   if (e is SocketException) {
     return 'Login gagal — server tidak ditemukan, kemungkinan diblokir jaringan ini. Coba WiFi lain / hotspot, atau ubah DNS HP ke 1.1.1.1, lalu login lagi.';
@@ -314,7 +314,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   // Tombol Sinkron di Pengaturan: paksa muat ulang katalog dari Supabase
   // dan laporkan hasilnya — supaya pemilik tahu apakah HP ini berhasil
   // menjangkau Supabase atau tidak (gagal = tetap katalog lama).
-  // Sejak v1.0.0+12 tiap fetch menunggu 30 detik dan pesan gagalnya
+  // Sejak v1.0.0+12 tiap fetch menunggu 60 detik dan pesan gagalnya
   // membedakan koneksi lambat vs server tidak ditemukan vs data rusak.
   // Satu sumber berhasil tetap diterapkan meski sumber lain gagal.
   Future<String> _syncNow() async {
@@ -613,9 +613,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  // Login pemilik Supabase. Mengembalikan null bila berhasil, atau pesan
-  // error (Indonesia) untuk ditampilkan di dialog login.
-  Future<String?> _signInOwner(String email, String password) async {
+  // Login pemilik Supabase. Mengembalikan (pesanError, detailTeknis):
+  // (null, null) bila berhasil. Detail teknis (jenis + isi exception)
+  // ditampilkan kecil di bawah pesan error supaya kegagalan berikutnya
+  // langsung bisa didiagnosis tanpa menebak.
+  Future<(String?, String?)> _signInOwner(
+    String email,
+    String password,
+  ) async {
     try {
       await _owner.signIn(email, password);
       if (mounted) setState(() => _ownerEmail = email.trim());
@@ -623,9 +628,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       // harga/gambar dari web langsung berlaku di HP ini.
       _loadRemote();
       if (_tab == 2 && _isAdmin) _loadOrders();
-      return null;
+      return (null, null);
     } catch (e) {
-      return ownerLoginErrorMessage(e);
+      return (ownerLoginErrorMessage(e), '${e.runtimeType}: $e');
     }
   }
 
@@ -1272,8 +1277,10 @@ class ProductDetailPage extends StatelessWidget {
   // Login pemilik Supabase (untuk upload foto ke Storage). Null = fitur
   // upload tidak tersedia (mis. di test yang tidak memasangnya).
   final String? ownerEmail;
-  // Mengembalikan null bila login berhasil, atau pesan error.
-  final Future<String?> Function(String email, String password)? onOwnerSignIn;
+  // Mengembalikan (pesanError, detailTeknis) bila login gagal,
+  // (null, null) bila berhasil.
+  final Future<(String?, String?)> Function(String email, String password)?
+  onOwnerSignIn;
   final Future<void> Function()? onOwnerSignOut;
   // Mengembalikan (berhasil, pesanError). (false, null) = dibatalkan.
   final Future<(bool, String?)> Function()? onUploadImageToSupabase;
@@ -1770,8 +1777,10 @@ class ProductDetailPage extends StatelessWidget {
 // saat animasi pop dan memicu "used after being disposed").
 class _OwnerLoginDialog extends StatefulWidget {
   const _OwnerLoginDialog({required this.onSignIn});
-  // Mengembalikan null bila login berhasil, atau pesan error.
-  final Future<String?> Function(String email, String password)? onSignIn;
+  // Mengembalikan (pesanError, detailTeknis) bila login gagal,
+  // (null, null) bila berhasil.
+  final Future<(String?, String?)> Function(String email, String password)?
+  onSignIn;
   @override
   State<_OwnerLoginDialog> createState() => _OwnerLoginDialogState();
 }
@@ -1780,6 +1789,7 @@ class _OwnerLoginDialogState extends State<_OwnerLoginDialog> {
   final _emailCtrl = TextEditingController(text: 'danryu655@gmail.com');
   final _passCtrl = TextEditingController();
   var _error = '';
+  var _detail = '';
 
   @override
   void dispose() {
@@ -1816,6 +1826,13 @@ class _OwnerLoginDialogState extends State<_OwnerLoginDialog> {
           if (_error.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(_error, style: const TextStyle(color: Colors.red)),
+            if (_detail.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                _detail,
+                style: const TextStyle(color: Colors.grey, fontSize: 11),
+              ),
+            ],
           ],
           const SizedBox(height: 8),
           const Text(
@@ -1843,10 +1860,13 @@ class _OwnerLoginDialogState extends State<_OwnerLoginDialog> {
               setState(() => _error = 'Login pemilik belum tersedia.');
               return;
             }
-            final err = await signIn(email, pass);
+            final (err, detail) = await signIn(email, pass);
             if (!context.mounted) return;
             if (err != null) {
-              setState(() => _error = err);
+              setState(() {
+                _error = err;
+                _detail = detail ?? '';
+              });
               return;
             }
             Navigator.pop(context, email);
@@ -2255,7 +2275,8 @@ class OrdersScreen extends StatefulWidget {
   final VoidCallback onRefresh;
   final ValueChanged<CustomerOrder> onMarkDone;
   final ValueChanged<CustomerOrder> onDelete;
-  final Future<String?> Function(String email, String password) onOwnerSignIn;
+  final Future<(String?, String?)> Function(String email, String password)
+  onOwnerSignIn;
 
   @override
   State<OrdersScreen> createState() => _OrdersScreenState();
@@ -2265,6 +2286,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
   String? _loginError;
+  String? _loginDetail;
   bool _loggingIn = false;
   bool _showLogin = false;
 
@@ -2297,8 +2319,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
     setState(() {
       _loggingIn = true;
       _loginError = null;
+      _loginDetail = null;
     });
-    final err = await widget.onOwnerSignIn(
+    final (err, detail) = await widget.onOwnerSignIn(
       _emailController.text,
       _passwordController.text,
     );
@@ -2306,6 +2329,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       setState(() {
         _loggingIn = false;
         _loginError = err;
+        _loginDetail = detail;
       });
     }
   }
@@ -2403,6 +2427,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
             if (_loginError != null) ...[
               const SizedBox(height: 8),
               Text(_loginError!, style: const TextStyle(color: Colors.red)),
+              if (_loginDetail != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  _loginDetail!,
+                  style: const TextStyle(color: Colors.grey, fontSize: 11),
+                ),
+              ],
             ],
             const SizedBox(height: 12),
             SizedBox(
