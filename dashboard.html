@@ -1124,11 +1124,12 @@ function doLogin(){
     loginWithEmail(idVal,pass,done);
   }else{
     /* Tanpa '@' = username. Cocokkan dulu ke email lewat Edge Function
-       manage-user (aksi resolve_username, TANPA header Authorization —
-       endpoint ini memang dibuka untuk keperluan login), lalu login
-       seperti biasa dengan email hasil resolve + password yang diketik. */
+       manage-user (aksi resolve_username, dengan header Authorization
+       Bearer anon key + apikey — gateway Supabase menolak panggilan
+       tanpa header Authorization), lalu login seperti biasa dengan
+       email hasil resolve + password yang diketik. */
     btn.textContent='Mencari username…';
-    sbFetch(SB_URL+'/functions/v1/manage-user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'resolve_username',username:idVal.toLowerCase()})},45000,1)
+    sbFetch(SB_URL+'/functions/v1/manage-user',{method:'POST',headers:{'apikey':SB_ANON,'Authorization':'Bearer '+SB_ANON,'Content-Type':'application/json'},body:JSON.stringify({action:'resolve_username',username:idVal.toLowerCase()})},45000,1)
     .then(function(r){ return r.text().then(function(t){ var d=null; try{ d=t?JSON.parse(t):null; }catch(e){} return d; }); })
     .then(function(d){
       if(d&&d.ok&&d.email){ loginWithEmail(d.email,pass,done); }
