@@ -9,6 +9,11 @@
 // SharedPreferences biasa. Service role key TIDAK PERNAH dipakai di
 // aplikasi — upload memakai token login pemilik (role authenticated),
 // jadi tamu/pelanggan tetap tidak bisa mengunggah apa pun.
+//
+// Sejak v1.0.0+14 semua panggilan di sini lewat relay Cloudflare Worker
+// dulu (supabaseRelayUrl), lalu langsung bila relay tidak terjangkau —
+// HP di jaringan Indonesia sering tidak bisa resolve *.supabase.co.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,6 +21,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import '../data/products.dart';
+import 'acpm_supabase.dart';
 
 const String ownerStorageBucket = 'acpm-images';
 
@@ -80,6 +86,25 @@ class SupabaseOwnerService {
     'Content-Type': 'application/json',
   };
 
+  /// Kirim satu permintaan lewat relay dulu; bila relay tidak terjangkau
+  /// (gagal DNS — persis masalah HP di jaringan Indonesia), coba langsung
+  /// ke Supabase. Timeout tetap dihitung per percobaan oleh pemanggil.
+  /// Timeout (koneksi lambat) TIDAK dicoba ulang — langsung dilempar.
+  Future<http.Response> _sendWithFallback(
+    Future<http.Response> Function(String base) request,
+  ) async {
+    try {
+      return await request(supabaseRelayUrl);
+    } on SocketException {
+      return await request(supabaseUrl);
+    } on http.ClientException catch (e) {
+      if (e.toString().contains('Failed host lookup')) {
+        return await request(supabaseUrl);
+      }
+      rethrow;
+    }
+  }
+
   /// Email pemilik yang tersimpan (null = belum pernah login).
   Future<String?> storedEmail() => _store.read(_kEmail);
 
@@ -88,13 +113,15 @@ class SupabaseOwnerService {
       await _store.read(_kRefreshToken) != null;
 
   Future<void> signIn(String email, String password) async {
-    final res = await _client
-        .post(
-          Uri.parse('$supabaseUrl/auth/v1/token?grant_type=password'),
-          headers: _jsonHeaders,
-          body: jsonEncode({'email': email.trim(), 'password': password}),
-        )
-        .timeout(const Duration(seconds: 15));
+    final res = await _sendWithFallback(
+      (base) => _client
+          .post(
+            Uri.parse('$base/auth/v1/token?grant_type=password'),
+            headers: _jsonHeaders,
+            body: jsonEncode({'email': email.trim(), 'password': password}),
+          )
+          .timeout(const Duration(seconds: 15)),
+    );
     if (res.statusCode != 200) {
       throw OwnerAuthError(_authErrorMessage(res));
     }
@@ -106,12 +133,14 @@ class SupabaseOwnerService {
     final token = await _store.read(_kAccessToken);
     if (token != null) {
       try {
-        await _client
-            .post(
-              Uri.parse('$supabaseUrl/auth/v1/logout'),
-              headers: {..._jsonHeaders, 'Authorization': 'Bearer $token'},
-            )
-            .timeout(const Duration(seconds: 10));
+        await _sendWithFallback(
+          (base) => _client
+              .post(
+                Uri.parse('$base/auth/v1/logout'),
+                headers: {..._jsonHeaders, 'Authorization': 'Bearer $token'},
+              )
+              .timeout(const Duration(seconds: 10)),
+        );
       } catch (_) {}
     }
     await _store.delete(_kAccessToken);
@@ -131,13 +160,15 @@ class SupabaseOwnerService {
     if (refreshToken == null || refreshToken.isEmpty) {
       throw OwnerAuthError('Belum login sebagai pemilik — silakan login dulu.');
     }
-    final res = await _client
-        .post(
-          Uri.parse('$supabaseUrl/auth/v1/token?grant_type=refresh_token'),
-          headers: _jsonHeaders,
-          body: jsonEncode({'refresh_token': refreshToken}),
-        )
-        .timeout(const Duration(seconds: 15));
+    final res = await _sendWithFallback(
+      (base) => _client
+          .post(
+            Uri.parse('$base/auth/v1/token?grant_type=refresh_token'),
+            headers: _jsonHeaders,
+            body: jsonEncode({'refresh_token': refreshToken}),
+          )
+          .timeout(const Duration(seconds: 15)),
+    );
     if (res.statusCode != 200) {
       await signOut();
       throw OwnerAuthError('Sesi pemilik kedaluwarsa — silakan login lagi.');
@@ -155,25 +186,28 @@ class SupabaseOwnerService {
     final ext = _extensionOf(file.path);
     final objectPath = 'products/$productId.$ext';
     final bytes = await file.readAsBytes();
-    final res = await _client
-        .post(
-          Uri.parse(
-            '$supabaseUrl/storage/v1/object/$ownerStorageBucket/$objectPath',
-          ),
-          headers: {
-            'apikey': supabaseAnonKey,
-            'Authorization': 'Bearer $token',
-            'Content-Type': _mimeOf(ext),
-            'x-upsert': 'true',
-          },
-          body: bytes,
-        )
-        .timeout(const Duration(seconds: 60));
+    final res = await _sendWithFallback(
+      (base) => _client
+          .post(
+            Uri.parse('$base/storage/v1/object/$ownerStorageBucket/$objectPath'),
+            headers: {
+              'apikey': supabaseAnonKey,
+              'Authorization': 'Bearer $token',
+              'Content-Type': _mimeOf(ext),
+              'x-upsert': 'true',
+            },
+            body: bytes,
+          )
+          .timeout(const Duration(seconds: 60)),
+    );
     if (res.statusCode != 200 && res.statusCode != 201) {
       throw OwnerAuthError(_storageErrorMessage(res));
     }
+    // URL publik lewat relay juga — HP pelanggan sering tidak bisa resolve
+    // *.supabase.co, jadi gambar yang diunggah pun harus lewat relay
+    // supaya tampil di aplikasi.
     final publicUrl =
-        '$supabaseUrl/storage/v1/object/public/$ownerStorageBucket/$objectPath';
+        '$supabaseRelayUrl/storage/v1/object/public/$ownerStorageBucket/$objectPath';
     final ok = await _updateImageUrl(token, productId, publicUrl);
     if (!ok) {
       throw OwnerAuthError(
@@ -227,18 +261,20 @@ class SupabaseOwnerService {
     Map<String, dynamic> body,
   ) async {
     try {
-      final res = await _client
-          .patch(
-            Uri.parse('$supabaseUrl/rest/v1/acpm_products?id=eq.$productId'),
-            headers: {
-              'apikey': supabaseAnonKey,
-              'Authorization': 'Bearer $token',
-              'Content-Type': 'application/json',
-              'Prefer': 'return=minimal',
-            },
-            body: jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: 15));
+      final res = await _sendWithFallback(
+        (base) => _client
+            .patch(
+              Uri.parse('$base/rest/v1/acpm_products?id=eq.$productId'),
+              headers: {
+                'apikey': supabaseAnonKey,
+                'Authorization': 'Bearer $token',
+                'Content-Type': 'application/json',
+                'Prefer': 'return=minimal',
+              },
+              body: jsonEncode(body),
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
       return res.statusCode == 200 || res.statusCode == 204;
     } catch (_) {
       return false;

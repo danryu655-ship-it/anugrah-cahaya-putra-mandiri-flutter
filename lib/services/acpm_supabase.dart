@@ -19,6 +19,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../data/orders.dart';
 import '../data/products.dart';
 
 /// Alamat relay Supabase (Cloudflare Worker gratis, akun danryu655).
@@ -97,12 +98,19 @@ Map<String, String> get _headers => {
   'Accept': 'application/json',
 };
 
-/// GET satu path Supabase lewat relay dulu, lalu langsung bila relay tidak
-/// terjangkau. Mengembalikan respons apa pun statusnya (pemanggil yang
-/// menilai status); melempar RemoteFetchFailure bila kedua jalur gagal.
-/// Jalur kedua hanya dicoba bila jalur pertama gagal "tidak terjangkau"
-/// (gagal DNS yang cepat) — bila lambat, jangan buang 30 detik lagi.
-Future<http.Response> _getRemote(String path) async {
+/// Satu permintaan HTTP (GET/POST/PATCH/DELETE) ke Supabase lewat relay
+/// dulu, lalu langsung bila relay tidak terjangkau. Mengembalikan respons
+/// apa pun statusnya (pemanggil yang menilai status); melempar
+/// RemoteFetchFailure bila kedua jalur gagal. Jalur kedua hanya dicoba
+/// bila jalur pertama gagal "tidak terjangkau" (gagal DNS yang cepat) —
+/// bila lambat, jangan buang 30 detik lagi. `headers` menimpa header
+/// baku (mis. Authorization token pemilik).
+Future<http.Response> _requestRemote(
+  String method,
+  String path, {
+  Map<String, String>? headers,
+  Object? body,
+}) async {
   final attempts = <String>[
     '$supabaseRelayUrl$path',
     '$supabaseUrl$path',
@@ -110,9 +118,15 @@ Future<http.Response> _getRemote(String path) async {
   RemoteFetchFailure? lastFailure;
   for (var i = 0; i < attempts.length; i++) {
     try {
-      return await http
-          .get(Uri.parse(attempts[i]), headers: _headers)
-          .timeout(remoteTimeout);
+      final req = http.Request(method, Uri.parse(attempts[i]))
+        ..headers.addAll(_headers)
+        ..headers.addAll(headers ?? {});
+      if (body != null) {
+        req.body = body is String ? body : jsonEncode(body);
+        req.headers['Content-Type'] = 'application/json';
+      }
+      final streamed = await req.send().timeout(remoteTimeout);
+      return await http.Response.fromStream(streamed);
     } catch (e) {
       lastFailure = _classifyFailure(e);
       if (lastFailure.kind != RemoteFailureKind.unreachable) break;
@@ -121,36 +135,24 @@ Future<http.Response> _getRemote(String path) async {
   throw lastFailure!;
 }
 
+/// GET satu path Supabase (lihat _requestRemote).
+Future<http.Response> _getRemote(String path) =>
+    _requestRemote('GET', path);
+
 /// PATCH satu path Supabase lewat relay dulu, lalu langsung bila relay
 /// tidak terjangkau. Mengembalikan true bila server menjawab 200/204.
 Future<bool> _patchRemote(String path, Map<String, dynamic> body) async {
-  final attempts = <String>[
-    '$supabaseRelayUrl$path',
-    '$supabaseUrl$path',
-  ];
-  for (var i = 0; i < attempts.length; i++) {
-    try {
-      final res = await http
-          .patch(
-            Uri.parse(attempts[i]),
-            headers: {
-              ..._headers,
-              'Content-Type': 'application/json',
-              'Prefer': 'return=minimal',
-            },
-            body: jsonEncode(body),
-          )
-          .timeout(remoteTimeout);
-      return res.statusCode == 200 || res.statusCode == 204;
-    } catch (e) {
-      final failure = _classifyFailure(e);
-      if (failure.kind == RemoteFailureKind.unreachable && i == 0) {
-        continue;
-      }
-      return false;
-    }
+  try {
+    final res = await _requestRemote(
+      'PATCH',
+      path,
+      headers: {'Prefer': 'return=minimal'},
+      body: body,
+    );
+    return res.statusCode == 200 || res.statusCode == 204;
+  } on RemoteFetchFailure {
+    return false;
   }
-  return false;
 }
 
 Future<List<Product>?> fetchRemoteProducts() async {
@@ -223,5 +225,83 @@ Future<List<ServiceItem>?> fetchRemoteServices() async {
     rethrow;
   } catch (e) {
     throw _classifyFailure(e);
+  }
+}
+
+// ---------------- PESANAN TAMU ----------------
+// Tabel acpm_orders (lihat supabase/acpm_orders.sql). INSERT boleh anon
+// (tamu memesan tanpa login); SELECT/UPDATE/DELETE hanya pemilik
+// (authenticated) — nomor HP pelanggan tidak boleh bisa dibaca publik.
+
+/// Simpan pesanan tamu ke Supabase (INSERT anon). Mengembalikan false bila
+/// gagal — pemanggil tetap mengirim pesanan via WhatsApp, jadi pesanan
+/// tidak hilang; hanya tidak tercatat di tab Pesanan admin.
+Future<bool> submitOrder(CustomerOrder order) async {
+  if (!supabaseConfigured) return false;
+  try {
+    final res = await _requestRemote(
+      'POST',
+      '/rest/v1/acpm_orders',
+      headers: {'Prefer': 'return=minimal'},
+      body: order.toInsertJson(),
+    );
+    return res.statusCode == 201 ||
+        res.statusCode == 200 ||
+        res.statusCode == 204;
+  } on RemoteFetchFailure {
+    return false;
+  }
+}
+
+/// Ambil semua pesanan (terbaru dulu). Hanya untuk pemilik — wajib token
+/// login pemilik. Melempar RemoteFetchFailure bila gagal.
+Future<List<CustomerOrder>> fetchOrders(String ownerToken) async {
+  final res = await _requestRemote(
+    'GET',
+    '/rest/v1/acpm_orders?select=*&order=created_at.desc',
+    headers: {'Authorization': 'Bearer $ownerToken'},
+  );
+  if (res.statusCode != 200) {
+    throw const RemoteFetchFailure(RemoteFailureKind.badResponse);
+  }
+  final list = jsonDecode(res.body) as List;
+  return list
+      .map((e) => CustomerOrder.fromJson(e as Map<String, dynamic>))
+      .toList();
+}
+
+/// Ubah status pesanan ('baru'/'selesai'). Hanya untuk pemilik.
+Future<bool> setOrderStatus(
+  String orderId,
+  String status,
+  String ownerToken,
+) async {
+  try {
+    final res = await _requestRemote(
+      'PATCH',
+      '/rest/v1/acpm_orders?id=eq.$orderId',
+      headers: {
+        'Authorization': 'Bearer $ownerToken',
+        'Prefer': 'return=minimal',
+      },
+      body: {'status': status},
+    );
+    return res.statusCode == 200 || res.statusCode == 204;
+  } on RemoteFetchFailure {
+    return false;
+  }
+}
+
+/// Hapus pesanan. Hanya untuk pemilik.
+Future<bool> deleteOrder(String orderId, String ownerToken) async {
+  try {
+    final res = await _requestRemote(
+      'DELETE',
+      '/rest/v1/acpm_orders?id=eq.$orderId',
+      headers: {'Authorization': 'Bearer $ownerToken'},
+    );
+    return res.statusCode == 200 || res.statusCode == 204;
+  } on RemoteFetchFailure {
+    return false;
   }
 }

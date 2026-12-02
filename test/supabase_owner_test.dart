@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:anugrah_cahaya/data/products.dart';
+import 'package:anugrah_cahaya/services/acpm_supabase.dart';
 import 'package:anugrah_cahaya/services/supabase_owner.dart';
 
 MockClient _mockClient({
@@ -161,9 +162,11 @@ void main() {
     final file = File('${dir.path}/foto.jpg');
     await file.writeAsBytes([1, 2, 3]);
     final url = await svc.uploadProductImage('karbon-filter', file);
+    // URL publik lewat relay — HP pelanggan sering tidak bisa resolve
+    // *.supabase.co, jadi gambar yang diunggah pun harus lewat relay.
     expect(
       url,
-      '$supabaseUrl/storage/v1/object/public/acpm-images/products/karbon-filter.jpg',
+      '$supabaseRelayUrl/storage/v1/object/public/acpm-images/products/karbon-filter.jpg',
     );
     expect(jsonDecode(patchedBody!)['image_url'], url);
   });

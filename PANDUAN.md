@@ -115,11 +115,32 @@ Tab **Keranjang** di bawah (ada angka jumlah isinya).
 - Keranjang **tersimpan offline di HP** — menutup aplikasi tidak
   menghapusnya.
 - Atur jumlah / hapus item dari daftar keranjang.
+- **Sebelum pesan, wajib isi Nama dan Nomor HP** di kartu Data Pemesan —
+  nama + nomor HP dikirim ke penjual bersama pesanan (di pesan WhatsApp
+  dan tercatat di Supabase). Nama + nomor HP tersimpan di HP, jadi pesanan
+  berikutnya tinggal tekan tombol.
 - Ketuk **Pesan via WhatsApp** — aplikasi membuka WhatsApp dengan pesan
-  pesanan yang sudah terisi otomatis (nama produk + harga).
+  pesanan yang sudah terisi otomatis (nama + nomor HP pemesan, nama produk
+  + harga).
 - Kalau WhatsApp belum terpasang di HP, muncul pilihan untuk menyalin pesan
   dan mengirimnya manual.
 - **Kosongkan Keranjang** menghapus semua isi keranjang.
+
+---
+
+## 5b. Pesanan tamu (Mode Admin — navbar jadi 4)
+
+Di **Mode Admin**, navbar bawah bertambah satu: **Pesanan** (Katalog, Jasa,
+Keranjang, Pesanan).
+
+- Buka tab Pesanan, login sebagai pemilik Supabase bila diminta — pesanan
+  hanya bisa dilihat setelah login, karena berisi nomor HP pelanggan.
+- Setiap pesanan menampilkan: nama + nomor HP pemesan (ketuk nomornya untuk
+  membuka WhatsApp ke pelanggan), isi pesanan, total, dan tanggal.
+- **Tandai Selesai** untuk pesanan yang sudah dilayani; **Hapus** untuk
+  pesanan yang tidak jadi / spam.
+- Pesanan juga tetap masuk sebagai chat WhatsApp ke nomor penjual — jadi
+  kalau tab Pesanan belum dibuka pun, pesanan tidak hilang.
 
 ---
 
@@ -272,7 +293,7 @@ jalan penuh dengan data lokal.
 | Kembalikan semua harga | Mode Admin → Pengaturan → Reset Semua Harga ke Harga Web |
 | Sinkron katalog dari web sekarang | Pengaturan → Sinkronisasi → Sinkronkan Sekarang |
 
-**Versi panduan ini:** ACPM v1.0.0+13 (3 Des 2026).
+**Versi panduan ini:** ACPM v1.0.0+14 (3 Des 2026) — gambar produk/kategori/logo dikompres ke WebP (APK lebih kecil), pesanan tamu (nama + HP wajib) + tab Pesanan di Mode Admin, login pemilik + upload Storage lewat relay.
 Repo: https://github.com/danryu655-ship-it/anugrah-cahaya-putra-mandiri-flutter
 
 **Penting — update tanpa uninstall (mulai v1.0.0+9 rebuild 2 Des):** APK

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'data/orders.dart';
 import 'data/products.dart';
 import 'services/acpm_supabase.dart';
 import 'services/admin_auth.dart';
@@ -41,6 +42,28 @@ IconData iconForCategory(String category) => switch (category) {
   'Pasir & Media' => Icons.grain,
   _ => Icons.build,
 };
+
+/// Item navbar bawah: tamu 3 (Katalog/Jasa/Keranjang), admin 4
+/// (ditambah Pesanan).
+List<BottomNavigationBarItem> navItems({
+  required bool isAdmin,
+  required int cartCount,
+}) {
+  return [
+    const BottomNavigationBarItem(icon: Icon(Icons.store), label: 'Katalog'),
+    const BottomNavigationBarItem(icon: Icon(Icons.build), label: 'Jasa'),
+    BottomNavigationBarItem(
+      icon: const Icon(Icons.shopping_cart),
+      label: cartCount > 0 ? 'Keranjang ($cartCount)' : 'Keranjang',
+    ),
+    // Tab Pesanan hanya muncul di Mode Admin (navbar jadi 4).
+    if (isAdmin)
+      const BottomNavigationBarItem(
+        icon: Icon(Icons.receipt_long),
+        label: 'Pesanan',
+      ),
+  ];
+}
 
 class CartItem {
   CartItem({required this.kind, required this.id, required this.qty});
@@ -176,6 +199,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   // disimpan di state; tokennya terenkripsi di secure storage.
   final _owner = SupabaseOwnerService();
   String? _ownerEmail;
+  // Data pemesan (nama + nomor HP) — wajib diisi sebelum checkout, tersimpan
+  // di HP pelanggan supaya pesanan berikutnya tinggal tekan tombol.
+  String _customerName = '';
+  String _customerPhone = '';
+  // Pesanan tamu (tab Pesanan, khusus Mode Admin + login pemilik).
+  List<CustomerOrder> _orders = [];
+  bool _ordersLoading = false;
+  String? _ordersError;
 
   @override
   void initState() {
@@ -311,6 +342,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final ovRaw = prefs.getString('acpm_price_overrides');
     final imgRaw = prefs.getString('acpm_image_overrides');
     final wa = prefs.getString('acpm_wa_number');
+    final customerName = prefs.getString('acpm_customer_name');
+    final customerPhone = prefs.getString('acpm_customer_phone');
     // Katalog web terakhir yang tersimpan (bila ada) menggantikan data
     // bawaan — jadi tampilan awal pun sudah display dari web.
     final cachedProducts = loadCachedProducts(prefs);
@@ -318,6 +351,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final lastSync = prefs.getString('acpm_last_sync');
     setState(() {
       _lastSync = lastSync;
+      _customerName = customerName ?? '';
+      _customerPhone = customerPhone ?? '';
       if (cachedProducts != null) _catalog = cachedProducts;
       if (cachedServices != null) _serviceList = cachedServices;
       if (cartRaw != null) {
@@ -365,6 +400,142 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _saveImageOverrides() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('acpm_image_overrides', jsonEncode(_imageOverrides));
+  }
+
+  Future<void> _saveCustomer(String name, String phone) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('acpm_customer_name', name);
+    await prefs.setString('acpm_customer_phone', phone);
+  }
+
+  // Checkout: simpan pesanan ke Supabase (agar muncul di tab Pesanan admin)
+  // lalu buka dialog WhatsApp. Simpan ke Supabase boleh gagal (mis. offline)
+  // — pesanan via WhatsApp tetap jalan, itu jalur utamanya.
+  Future<void> _checkout(String name, String phone) async {
+    final items = _cart
+        .map(
+          (c) => OrderItem(
+            id: c.id,
+            name: itemName(c),
+            qty: c.qty,
+            price: itemPrice(c),
+          ),
+        )
+        .toList();
+    double? total;
+    var hasPriced = false;
+    for (final item in items) {
+      if (item.price != null) {
+        hasPriced = true;
+        total = (total ?? 0) + item.price! * item.qty;
+      }
+    }
+    final order = CustomerOrder(
+      customerName: name.trim(),
+      customerPhone: phone.trim(),
+      items: items,
+      total: hasPriced ? total : null,
+    );
+    await _saveCustomer(name.trim(), phone.trim());
+    setState(() {
+      _customerName = name.trim();
+      _customerPhone = phone.trim();
+    });
+    // Catat ke Supabase — jangan blokir WA bila gagal.
+    try {
+      await submitOrder(order).timeout(const Duration(seconds: 10));
+    } catch (_) {}
+    if (!mounted) return;
+    final itemLines = items
+        .map(
+          (item) =>
+              '- ${item.name} x${item.qty} = ${item.price == null ? 'Hubungi Kami' : formatIDR(item.price! * item.qty)}',
+        )
+        .toList();
+    final message = buildOrderMessage(
+      customerName: name.trim(),
+      customerPhone: phone.trim(),
+      itemLines: itemLines,
+      totalLine: hasPriced
+          ? 'Total (item berhaga): ${formatIDR(total!)}'
+          : null,
+      hasUnpriced: items.any((e) => e.price == null),
+      priceDisclaimer: priceDisclaimer,
+    );
+    await showWaDialog(context, _waNumber, message);
+  }
+
+  // Muat daftar pesanan untuk tab Pesanan (khusus admin + login pemilik).
+  Future<void> _loadOrders() async {
+    if (_ownerEmail == null) return;
+    setState(() {
+      _ordersLoading = true;
+      _ordersError = null;
+    });
+    try {
+      final token = await _owner.validAccessToken();
+      final list = await fetchOrders(token);
+      if (mounted) {
+        setState(() {
+          _orders = list;
+          _ordersLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _ordersLoading = false;
+          _ordersError = e is RemoteFetchFailure
+              ? remoteFailureMessage(e.kind)
+              : e is OwnerAuthError
+                  ? e.message
+                  : 'Gagal memuat pesanan — periksa koneksi, lalu coba lagi.';
+        });
+      }
+    }
+  }
+
+  Future<void> _markOrderDone(CustomerOrder order) async {
+    if (order.id == null) return;
+    try {
+      final token = await _owner.validAccessToken();
+      final ok = await setOrderStatus(order.id!, 'selesai', token);
+      if (ok && mounted) {
+        setState(() {
+          _orders = _orders
+              .map(
+                (e) => e.id == order.id
+                    ? CustomerOrder(
+                        id: e.id,
+                        customerName: e.customerName,
+                        customerPhone: e.customerPhone,
+                        items: e.items,
+                        total: e.total,
+                        status: 'selesai',
+                        createdAt: e.createdAt,
+                      )
+                    : e,
+              )
+              .toList();
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _deleteOrder(CustomerOrder order) async {
+    if (order.id == null) return;
+    try {
+      final token = await _owner.validAccessToken();
+      final ok = await deleteOrder(order.id!, token);
+      if (ok && mounted) {
+        setState(() => _orders.removeWhere((e) => e.id == order.id));
+      }
+    } catch (_) {}
+  }
+
+  void _goToTab(int i) {
+    setState(() => _tab = i);
+    if (i == 3) _loadOrders();
   }
 
   // Admin: ganti gambar produk. [value] = path file galeri ('file:...'),
@@ -436,6 +607,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       // Baru login sebagai pemilik: muat ulang + rekonsiliasi supaya
       // harga/gambar dari web langsung berlaku di HP ini.
       _loadRemote();
+      if (_tab == 3) _loadOrders();
       return null;
     } on OwnerAuthError catch (e) {
       return e.message;
@@ -620,7 +792,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _exitAdmin() {
-    setState(() => _isAdmin = false);
+    setState(() {
+      _isAdmin = false;
+      if (_tab == 3) _tab = 0; // tab Pesanan hanya ada di Mode Admin.
+    });
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Keluar dari Mode Admin.')));
   }
@@ -710,32 +885,37 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 waNumber: _waNumber,
                 onAddToCart: (id) => _addToCart('service', id),
               ),
-              _ => CartScreen(
+              2 => CartScreen(
                 cart: _cart,
                 nameOf: itemName,
                 priceOf: itemPrice,
                 waNumber: _waNumber,
+                customerName: _customerName,
+                customerPhone: _customerPhone,
                 onChangeQty: _changeQty,
                 onRemove: _removeItem,
                 onClear: _clearCart,
                 onOpenSettings: _openSettings,
+                onCheckout: _checkout,
+              ),
+              _ => OrdersScreen(
+                orders: _orders,
+                loading: _ordersLoading,
+                error: _ordersError,
+                hasOwnerSession: _ownerEmail != null,
+                savedOwnerEmail: _ownerEmail,
+                onRefresh: _loadOrders,
+                onMarkDone: _markOrderDone,
+                onDelete: _deleteOrder,
+                onOwnerSignIn: _signInOwner,
               ),
             },
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _tab,
-        onTap: (i) => setState(() => _tab = i),
+        onTap: _goToTab,
         selectedItemColor: const Color(0xFF0E6BA8),
-        items: [
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.store),
-            label: 'Katalog',
-          ),
-          const BottomNavigationBarItem(icon: Icon(Icons.build), label: 'Jasa'),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.shopping_cart),
-            label: cartCount > 0 ? 'Keranjang ($cartCount)' : 'Keranjang',
-          ),
-        ],
+        type: BottomNavigationBarType.fixed,
+        items: navItems(isAdmin: _isAdmin, cartCount: cartCount),
       ),
     );
   }
@@ -758,7 +938,7 @@ class SplashScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Image.asset(
-                'assets/logo_full.png',
+                'assets/logo_full.webp',
                 height: 150,
                 fit: BoxFit.contain,
               ),
@@ -836,7 +1016,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Image.asset(
-            'assets/logo_full.png',
+            'assets/logo_full.webp',
             height: 84,
             fit: BoxFit.contain,
           ),
@@ -968,7 +1148,7 @@ class ProductImageView extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = width ?? double.infinity;
     final categoryAsset =
-        categoryImage[product.category] ?? 'assets/category_sparepart.png';
+        categoryImage[product.category] ?? 'assets/category_sparepart.webp';
     // Gambar produk sendiri dulu; bila gagal, gambar kategori; lalu ikon.
     final fallback = Image.asset(
       product.imageAsset,
@@ -1780,55 +1960,86 @@ class ServicesScreen extends StatelessWidget {
 
 // ---------------- KERANJANG ----------------
 
-class CartScreen extends StatelessWidget {
+// ---------------- KERANJANG ----------------
+// Pelanggan wajib isi nama + nomor HP sebelum pesan — dipakai di pesan
+// WhatsApp dan disimpan ke Supabase (tab Pesanan admin). Data tersimpan
+// di HP supaya pesanan berikutnya tinggal tekan tombol.
+class CartScreen extends StatefulWidget {
   const CartScreen({
     super.key,
     required this.cart,
     required this.nameOf,
     required this.priceOf,
     required this.waNumber,
+    required this.customerName,
+    required this.customerPhone,
     required this.onChangeQty,
     required this.onRemove,
     required this.onClear,
     required this.onOpenSettings,
+    required this.onCheckout,
   });
   final List<CartItem> cart;
   final String Function(CartItem) nameOf;
   final double? Function(CartItem) priceOf;
   final String waNumber;
+  final String customerName;
+  final String customerPhone;
   final void Function(String key, int delta) onChangeQty;
   final ValueChanged<String> onRemove;
   final VoidCallback onClear;
   final VoidCallback onOpenSettings;
+  final Future<void> Function(String name, String phone) onCheckout;
+
+  @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _phoneController;
+  String? _formError;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.customerName);
+    _phoneController = TextEditingController(text: widget.customerPhone);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _tryCheckout() async {
+    final error = validateCustomer(
+      _nameController.text,
+      _phoneController.text,
+    );
+    if (error != null) {
+      setState(() => _formError = error);
+      return;
+    }
+    setState(() => _formError = null);
+    await widget.onCheckout(_nameController.text, _phoneController.text);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final cart = widget.cart;
     double total = 0;
-    var hasPriced = false;
     var hasUnpriced = false;
     for (final item in cart) {
-      final p = priceOf(item);
+      final p = widget.priceOf(item);
       if (p == null) {
         hasUnpriced = true;
       } else {
-        hasPriced = true;
         total += p * item.qty;
       }
     }
-    final lines = <String>[
-      'Halo, saya mau pesan dari Anugrah Cahaya Putra Mandiri:',
-    ];
-    for (final item in cart) {
-      final p = priceOf(item);
-      final priceStr = p == null ? 'Hubungi Kami' : formatIDR(p * item.qty);
-      lines.add('- ${nameOf(item)} x${item.qty} = $priceStr');
-    }
-    if (hasPriced) lines.add('Total (item berhaga): ${formatIDR(total)}');
-    if (hasUnpriced) {
-      lines.add('Item "Hubungi Kami" harganya dikonfirmasi via WA.');
-    }
-    lines.add(priceDisclaimer);
-    final message = lines.join('\n');
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -1852,10 +2063,10 @@ class CartScreen extends StatelessWidget {
             ),
           ),
         ...cart.map((item) {
-          final p = priceOf(item);
+          final p = widget.priceOf(item);
           return Card(
             child: ListTile(
-              title: Text(nameOf(item)),
+              title: Text(widget.nameOf(item)),
               subtitle: Text(
                 p == null
                     ? 'Hubungi Kami — harga dikonfirmasi via WA'
@@ -1866,7 +2077,7 @@ class CartScreen extends StatelessWidget {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.remove),
-                    onPressed: () => onChangeQty(item.key, -1),
+                    onPressed: () => widget.onChangeQty(item.key, -1),
                   ),
                   Text(
                     '${item.qty}',
@@ -1874,11 +2085,11 @@ class CartScreen extends StatelessWidget {
                   ),
                   IconButton(
                     icon: const Icon(Icons.add),
-                    onPressed: () => onChangeQty(item.key, 1),
+                    onPressed: () => widget.onChangeQty(item.key, 1),
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete, color: Colors.red),
-                    onPressed: () => onRemove(item.key),
+                    onPressed: () => widget.onRemove(item.key),
                   ),
                 ],
               ),
@@ -1925,10 +2136,57 @@ class CartScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Data Pemesan',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Wajib diisi — nama dan nomor HP dikirim ke penjual bersama pesanan.',
+                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _nameController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama',
+                      hintText: 'Nama Anda',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _phoneController,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Nomor HP / WhatsApp',
+                      hintText: '08xxxxxxxxxx',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (_formError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _formError!,
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: () => showWaDialog(context, waNumber, message),
+              onPressed: _tryCheckout,
               icon: const Icon(Icons.chat),
               label: const Text('Pesan via WhatsApp'),
             ),
@@ -1937,7 +2195,7 @@ class CartScreen extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: onClear,
+              onPressed: widget.onClear,
               icon: const Icon(Icons.delete_outline),
               label: const Text('Kosongkan Keranjang'),
             ),
@@ -1948,13 +2206,378 @@ class CartScreen extends StatelessWidget {
           child: ListTile(
             leading: const Icon(Icons.settings),
             title: const Text('Pengaturan WhatsApp'),
-            subtitle: Text('Nomor WA saat ini: $waNumber'),
+            subtitle: Text('Nomor WA saat ini: ${widget.waNumber}'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: onOpenSettings,
+            onTap: widget.onOpenSettings,
           ),
         ),
       ],
     );
+  }
+}
+
+// ---------------- PESANAN (MODE ADMIN) ----------------
+// Daftar pesanan tamu dari Supabase — hanya terlihat di Mode Admin dan
+// hanya setelah login sebagai pemilik (nomor HP pelanggan tidak boleh
+// bisa dibaca tanpa login). Admin bisa menandai selesai, menghubungi
+// pelanggan via WhatsApp, atau menghapus pesanan.
+class OrdersScreen extends StatefulWidget {
+  const OrdersScreen({
+    super.key,
+    required this.orders,
+    required this.loading,
+    required this.error,
+    required this.hasOwnerSession,
+    required this.savedOwnerEmail,
+    required this.onRefresh,
+    required this.onMarkDone,
+    required this.onDelete,
+    required this.onOwnerSignIn,
+  });
+  final List<CustomerOrder> orders;
+  final bool loading;
+  final String? error;
+  final bool hasOwnerSession;
+  final String? savedOwnerEmail;
+  final VoidCallback onRefresh;
+  final ValueChanged<CustomerOrder> onMarkDone;
+  final ValueChanged<CustomerOrder> onDelete;
+  final Future<String?> Function(String email, String password) onOwnerSignIn;
+
+  @override
+  State<OrdersScreen> createState() => _OrdersScreenState();
+}
+
+class _OrdersScreenState extends State<OrdersScreen> {
+  late final TextEditingController _emailController;
+  late final TextEditingController _passwordController;
+  String? _loginError;
+  bool _loggingIn = false;
+  bool _showLogin = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController = TextEditingController(
+      text: widget.savedOwnerEmail ?? '',
+    );
+    _passwordController = TextEditingController();
+  }
+
+  @override
+  void didUpdateWidget(OrdersScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Selesai login -> kembali ke daftar pesanan.
+    if (widget.hasOwnerSession && !oldWidget.hasOwnerSession) {
+      _showLogin = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _login() async {
+    setState(() {
+      _loggingIn = true;
+      _loginError = null;
+    });
+    final err = await widget.onOwnerSignIn(
+      _emailController.text,
+      _passwordController.text,
+    );
+    if (mounted) {
+      setState(() {
+        _loggingIn = false;
+        _loginError = err;
+      });
+    }
+  }
+
+  Future<void> _confirmDelete(CustomerOrder order) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus pesanan?'),
+        content: Text(
+          'Pesanan dari ${order.customerName} (${order.customerPhone}) akan dihapus dari Supabase.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) widget.onDelete(order);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final showLoginForm = !widget.hasOwnerSession || _showLogin;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Pesanan',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+            ),
+            if (widget.hasOwnerSession && !showLoginForm)
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                tooltip: 'Muat ulang pesanan',
+                onPressed: widget.onRefresh,
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Pesanan tamu yang masuk lewat aplikasi — nama dan nomor HP pelanggan tercatat di sini untuk follow-up.',
+          style: TextStyle(color: Colors.grey),
+        ),
+        const SizedBox(height: 12),
+        if (showLoginForm) _buildLoginCard() else _buildList(),
+      ],
+    );
+  }
+
+  Widget _buildLoginCard() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Login sebagai Pemilik',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Pesanan hanya bisa dilihat setelah login sebagai pemilik Supabase — nomor HP pelanggan tidak boleh bisa dibaca sembarang orang.',
+              style: TextStyle(color: Colors.grey, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Email pemilik',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _passwordController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Password',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            if (_loginError != null) ...[
+              const SizedBox(height: 8),
+              Text(_loginError!, style: const TextStyle(color: Colors.red)),
+            ],
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _loggingIn ? null : _login,
+                child: Text(_loggingIn ? 'Memeriksa...' : 'Login'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList() {
+    if (widget.loading) {
+      return const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (widget.error != null) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(widget.error!),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  FilledButton(
+                    onPressed: widget.onRefresh,
+                    child: const Text('Coba Lagi'),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: () => setState(() => _showLogin = true),
+                    child: const Text('Login Ulang'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (widget.orders.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(24),
+        child: Center(
+          child: Text(
+            'Belum ada pesanan.\nPesanan tamu akan muncul di sini setelah mereka checkout.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+    final newCount = widget.orders.where((o) => !o.isDone).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${widget.orders.length} pesanan ($newCount baru)',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        ...widget.orders.map(_buildOrderCard),
+      ],
+    );
+  }
+
+  Widget _buildOrderCard(CustomerOrder order) {
+    final itemsText = order.items.map((e) => '${e.name} x${e.qty}').join(', ');
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    order.customerName,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                Chip(
+                  label: Text(order.isDone ? 'Selesai' : 'Baru'),
+                  backgroundColor: order.isDone
+                      ? Colors.green.shade100
+                      : Colors.orange.shade100,
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            InkWell(
+              onTap: () => launchUrl(
+                Uri.parse(
+                  'https://wa.me/${normalizeWaPhone(order.customerPhone)}',
+                ),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.phone, size: 16, color: Color(0xFF0E6BA8)),
+                  const SizedBox(width: 4),
+                  Text(
+                    order.customerPhone,
+                    style: const TextStyle(
+                      color: Color(0xFF0E6BA8),
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    '(ketuk untuk WA)',
+                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(itemsText),
+            if (order.total != null)
+              Text(
+                'Total: ${formatIDR(order.total!)}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            if (order.createdAt != null)
+              Text(
+                _formatDate(order.createdAt!.toLocal()),
+                style: const TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (!order.isDone)
+                  OutlinedButton.icon(
+                    onPressed: () => widget.onMarkDone(order),
+                    icon: const Icon(Icons.check, size: 18),
+                    label: const Text('Tandai Selesai'),
+                  ),
+                if (!order.isDone) const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: () => _confirmDelete(order),
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    size: 18,
+                    color: Colors.red,
+                  ),
+                  label: const Text(
+                    'Hapus',
+                    style: TextStyle(color: Colors.red),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _formatDate(DateTime d) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    final hh = d.hour.toString().padLeft(2, '0');
+    final mm = d.minute.toString().padLeft(2, '0');
+    return '${d.day} ${months[d.month - 1]} ${d.year} $hh:$mm';
   }
 }
 

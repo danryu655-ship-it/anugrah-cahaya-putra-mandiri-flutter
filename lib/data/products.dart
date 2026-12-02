@@ -31,8 +31,8 @@ class Product {
   imageUrl; // URL foto produk dari Supabase (null = pakai gambar produk)
   // Gambar ilustrasi tiap produk (aset lokal, sesuai nama produk).
   // Urutan tampil: override admin > imageUrl Supabase > imageAsset ini >
-  // gambar kategori > ikon. File: assets/products/<id>.png
-  String get imageAsset => 'assets/products/$id.png';
+  // gambar kategori > ikon. File: assets/products/<id>.webp
+  String get imageAsset => 'assets/products/$id.webp';
 
   factory Product.fromJson(Map<String, dynamic> j) {
     final specsRaw = j['specs'];
@@ -76,12 +76,12 @@ class Product {
 // Sterilisasi UV") bahkan untuk galon/tissue, jadi foto itu salah untuk
 // produknya. Gambar di bawah ini ilustrasi kategori, bukan foto asli produk.
 const Map<String, String> categoryImage = {
-  'Paket Depot': 'assets/category_paket_depot.png',
-  'Mesin RO': 'assets/category_mesin_ro.png',
-  'Sparepart': 'assets/category_sparepart.png',
-  'Pasir & Media': 'assets/category_pasir_media.png',
+  'Paket Depot': 'assets/category_paket_depot.webp',
+  'Mesin RO': 'assets/category_mesin_ro.webp',
+  'Sparepart': 'assets/category_sparepart.webp',
+  'Pasir & Media': 'assets/category_pasir_media.webp',
 };
-const String serviceImage = 'assets/category_jasa.png';
+const String serviceImage = 'assets/category_jasa.webp';
 
 // ---- Supabase (opsional) ----
 // Isi keduanya setelah membuat proyek Supabase baru "anugrah-cahaya"
