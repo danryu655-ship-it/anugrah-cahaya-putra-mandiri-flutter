@@ -222,8 +222,11 @@ Supabase. Login pemilik di dashboard itu
   Sinkronisasi → "Sinkronkan Sekarang" — memaksa muat ulang katalog
   dari Supabase sekarang juga dan melaporkan hasilnya. Bila berhasil,
   tampil jumlah produk/jasa yang diperbarui + waktu sinkron terakhir.
-  Bila gagal (mis. HP tidak bisa menjangkau Supabase), tampil pesan
-  gagal + saran coba data seluler/hotspot; katalog lama tetap dipakai.
+  Sejak v1.0.0+12 tiap pengambilan menunggu 30 detik (bukan 10) dan
+  pesan gagalnya membedakan penyebabnya: koneksi terlalu lambat,
+  server tidak ditemukan (kemungkinan diblokir jaringan — coba WiFi
+  lain/hotspot atau ubah DNS HP ke 1.1.1.1), atau data tidak bisa
+  dibaca. Bila gagal, katalog lama tetap dipakai.
   Catatan: bila di HP ini ada harga lokal yang diubah (override) dan
   pemilik belum login di HP itu, harga lokal itu tetap menang atas
   harga web — sinkron akan menyebutkannya di pesan hasil.
@@ -265,7 +268,7 @@ jalan penuh dengan data lokal.
 | Kembalikan semua harga | Mode Admin → Pengaturan → Reset Semua Harga ke Harga Web |
 | Sinkron katalog dari web sekarang | Pengaturan → Sinkronisasi → Sinkronkan Sekarang |
 
-**Versi panduan ini:** ACPM v1.0.0+11 (2 Des 2026).
+**Versi panduan ini:** ACPM v1.0.0+12 (2 Des 2026).
 Repo: https://github.com/danryu655-ship-it/anugrah-cahaya-putra-mandiri-flutter
 
 **Penting — update tanpa uninstall (mulai v1.0.0+9 rebuild 2 Des):** APK

@@ -205,12 +205,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) _loadRemote();
   }
 
-  // Muat dari Supabase bila dikonfigurasi; gagal/offline = tetap data lokal.
-  // Bila HP ini login sebagai pemilik, override lokal yang berbeda dari
-  // Supabase dihapus (web yang menang — Supabase sumber kebenaran).
+  // Muat dari Supabase bila dikonfigurasi; gagal/offline = tetap data lokal
+  // (kegagalan fetch diabaikan diam-diam di sini — tombol Sinkron yang
+  // melaporkannya). Bila HP ini login sebagai pemilik, override lokal
+  // yang berbeda dari Supabase dihapus (web yang menang — Supabase
+  // sumber kebenaran).
   Future<void> _loadRemote() async {
-    final remoteProducts = await fetchRemoteProducts();
-    final remoteServices = await fetchRemoteServices();
+    List<Product>? remoteProducts;
+    List<ServiceItem>? remoteServices;
+    try {
+      remoteProducts = await fetchRemoteProducts();
+    } on RemoteFetchFailure {
+      remoteProducts = null;
+    }
+    try {
+      remoteServices = await fetchRemoteServices();
+    } on RemoteFetchFailure {
+      remoteServices = null;
+    }
     if (remoteProducts != null || remoteServices != null) {
       await _applyRemote(remoteProducts, remoteServices);
     }
@@ -256,11 +268,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   // Tombol Sinkron di Pengaturan: paksa muat ulang katalog dari Supabase
   // dan laporkan hasilnya — supaya pemilik tahu apakah HP ini berhasil
   // menjangkau Supabase atau tidak (gagal = tetap katalog lama).
+  // Sejak v1.0.0+12 tiap fetch menunggu 30 detik dan pesan gagalnya
+  // membedakan koneksi lambat vs server tidak ditemukan vs data rusak.
+  // Satu sumber berhasil tetap diterapkan meski sumber lain gagal.
   Future<String> _syncNow() async {
-    final products = await fetchRemoteProducts();
-    final services = await fetchRemoteServices();
+    List<Product>? products;
+    List<ServiceItem>? services;
+    RemoteFailureKind? failure;
+    try {
+      products = await fetchRemoteProducts();
+    } on RemoteFetchFailure catch (e) {
+      failure ??= e.kind;
+    }
+    try {
+      services = await fetchRemoteServices();
+    } on RemoteFetchFailure catch (e) {
+      failure ??= e.kind;
+    }
     if (products == null && services == null) {
-      return 'Gagal terhubung ke Supabase — katalog tidak diperbarui. Periksa internet HP ini (coba data seluler atau hotspot), lalu tekan Sinkron lagi.';
+      return remoteFailureMessage(failure);
     }
     await _applyRemote(products, services);
     final now = DateTime.now();

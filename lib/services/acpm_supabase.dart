@@ -2,11 +2,80 @@
 // Bila kosong / gagal / offline, kembalikan null dan aplikasi memakai data
 // lokal di lib/data/products.dart (offline-first). Supabase pernah tidak
 // bisa di-resolve DNS-nya di HP user, jadi fallback lokal ini wajib ada.
+//
+// v1.0.0+12: ambil katalog menunggu 30 detik (bukan 10) — koneksi HP user
+// pernah hanya 5,86 KB/s sehingga 10 detik tidak cukup — dan kegagalan
+// dibedakan jenisnya lewat RemoteFetchFailure, supaya tombol Sinkron bisa
+// memberitahu apakah masalahnya koneksi lambat atau server diblokir.
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
 import '../data/products.dart';
+
+/// Batas tunggu satu permintaan ke Supabase (30 detik sejak v1.0.0+12).
+const remoteTimeout = Duration(seconds: 30);
+
+/// Jenis kegagalan saat mengambil katalog dari Supabase.
+enum RemoteFailureKind {
+  /// DNS tidak bisa resolve / tidak ada rute ke server (kemungkinan
+  /// diblokir jaringan yang dipakai HP saat itu).
+  unreachable,
+
+  /// Server bisa dijangkau tapi respons tidak datang dalam batas waktu
+  /// (koneksi lambat).
+  slow,
+
+  /// Server menjawab tapi bukan data yang diharapkan (status != 200 /
+  /// JSON rusak / daftar kosong).
+  badResponse,
+}
+
+/// Kegagalan bermakna dari fetchRemoteProducts / fetchRemoteServices.
+/// Pemanggil diam-diam (_loadRemote) memperlakukannya seperti null;
+/// pemanggil yang melapor (_syncNow) memetakan jenisnya ke pesan
+/// lewat remoteFailureMessage.
+class RemoteFetchFailure implements Exception {
+  final RemoteFailureKind kind;
+  const RemoteFetchFailure(this.kind);
+}
+
+/// Pesan gagal sinkron untuk jenis kegagalan tertentu (null = tidak
+/// diketahui / tidak terkonfigurasi). Semua pesan diawali frasa yang sama
+/// supaya pengujian offline tetap bisa mengenali pesan gagal ini.
+String remoteFailureMessage(RemoteFailureKind? kind) {
+  switch (kind) {
+    case RemoteFailureKind.slow:
+      return 'Gagal terhubung ke Supabase — koneksi terlalu lambat (menunggu 30 detik tapi data belum datang). Katalog tidak diperbarui. Coba di WiFi atau saat sinyal lebih kencang, lalu tekan Sinkron lagi.';
+    case RemoteFailureKind.unreachable:
+      return 'Gagal terhubung ke Supabase — server tidak ditemukan, kemungkinan diblokir jaringan ini. Coba WiFi lain / hotspot, atau ubah DNS HP ke 1.1.1.1, lalu tekan Sinkron lagi.';
+    case RemoteFailureKind.badResponse:
+      return 'Gagal terhubung ke Supabase — server menjawab tapi datanya tidak bisa dibaca. Katalog tidak diperbarui — coba tekan Sinkron lagi.';
+    case null:
+      return 'Gagal terhubung ke Supabase — katalog tidak diperbarui. Periksa internet HP ini (coba data seluler atau hotspot), lalu tekan Sinkron lagi.';
+  }
+}
+
+/// Petakan exception jaringan ke jenis kegagalan sinkron.
+RemoteFetchFailure _classifyFailure(Object error) {
+  if (error is TimeoutException) {
+    return const RemoteFetchFailure(RemoteFailureKind.slow);
+  }
+  if (error is SocketException) {
+    return const RemoteFetchFailure(RemoteFailureKind.unreachable);
+  }
+  if (error is http.ClientException) {
+    final msg = error.message.toLowerCase();
+    if (msg.contains('failed host lookup') ||
+        msg.contains('connection') ||
+        msg.contains('socket')) {
+      return const RemoteFetchFailure(RemoteFailureKind.unreachable);
+    }
+  }
+  return const RemoteFetchFailure(RemoteFailureKind.badResponse);
+}
 
 bool get supabaseConfigured =>
     supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
@@ -27,16 +96,20 @@ Future<List<Product>?> fetchRemoteProducts() async {
           ),
           headers: _headers,
         )
-        .timeout(const Duration(seconds: 10));
-    if (res.statusCode != 200) return null;
+        .timeout(remoteTimeout);
+    if (res.statusCode != 200) {
+      throw const RemoteFetchFailure(RemoteFailureKind.badResponse);
+    }
     final list = jsonDecode(res.body) as List;
     final items = list
         .map((e) => Product.fromJson(e as Map<String, dynamic>))
         .where((p) => p.id.isNotEmpty && p.name.isNotEmpty)
         .toList();
     return items.isEmpty ? null : items;
-  } catch (_) {
-    return null;
+  } on RemoteFetchFailure {
+    rethrow;
+  } catch (e) {
+    throw _classifyFailure(e);
   }
 }
 
@@ -61,7 +134,7 @@ Future<bool> updateRemotePrice(String productId, double? price) async {
           },
           body: jsonEncode({'price': price}),
         )
-        .timeout(const Duration(seconds: 10));
+        .timeout(remoteTimeout);
     return res.statusCode == 200 || res.statusCode == 204;
   } catch (_) {
     return false;
@@ -86,7 +159,7 @@ Future<bool> updateRemoteImage(String productId, String imageUrl) async {
           },
           body: jsonEncode({'image_url': imageUrl}),
         )
-        .timeout(const Duration(seconds: 10));
+        .timeout(remoteTimeout);
     return res.statusCode == 200 || res.statusCode == 204;
   } catch (_) {
     return false;
@@ -103,15 +176,19 @@ Future<List<ServiceItem>?> fetchRemoteServices() async {
           ),
           headers: _headers,
         )
-        .timeout(const Duration(seconds: 10));
-    if (res.statusCode != 200) return null;
+        .timeout(remoteTimeout);
+    if (res.statusCode != 200) {
+      throw const RemoteFetchFailure(RemoteFailureKind.badResponse);
+    }
     final list = jsonDecode(res.body) as List;
     final items = list
         .map((e) => ServiceItem.fromJson(e as Map<String, dynamic>))
         .where((s) => s.id.isNotEmpty && s.name.isNotEmpty)
         .toList();
     return items.isEmpty ? null : items;
-  } catch (_) {
-    return null;
+  } on RemoteFetchFailure {
+    rethrow;
+  } catch (e) {
+    throw _classifyFailure(e);
   }
 }

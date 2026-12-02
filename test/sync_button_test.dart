@@ -27,4 +27,21 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('gagal offline dibedakan: pesan menyebut data tak bisa dibaca', (
+    tester,
+  ) async {
+    // v1.0.0+12: di lingkungan test, TestWidgetsFlutterBinding membuat
+    // semua HTTP mengembalikan 400 tanpa jaringan nyata — jadi jenis
+    // gagalnya badResponse dan pesannya harus menyebut data tidak bisa
+    // dibaca, bukan sekadar "gagal" generik.
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const AnugrahCahayaApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.settings));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sinkronkan Sekarang'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('tidak bisa dibaca'), findsOneWidget);
+  });
 }
